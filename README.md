@@ -17,7 +17,8 @@ A better shopping list for Home Assistant, based on a standard to-do list, so vo
 ## Features
 - Automatic categories with icons and colors (local, no cloud or AI)
 - Manual category assignment that the list remembers
-- Your own categories with icons
+- Create, rename and delete categories, with an icon picker
+- Count of open items
 - Categories ordered to match your route through the store
 - Drag and drop sorting within a category
 - Mark items as "in the cart" and complete your shopping trip
@@ -64,8 +65,9 @@ Download the new version, restart Home Assistant and reload the browser. In the 
 | Edit, change category, delete | Tap ✎, the form appears at the top |
 | Sort within a category | Drag the ☰ handle |
 | Change the store route | Tap ⇅, move categories with ▲ |
-| Create your own category | Tap ⇅, enter an emoji and a name, tap ＋. Then assign items with ✎ |
-| Delete your own category | Tap ⇅, then 🗑 next to the category |
+| Create your own category | Tap ⇅, pick an icon (or type an emoji), enter a name, tap ✓. Then assign items with ✎ |
+| Rename a category / change its icon | Tap ⇅, then ✎ next to the category |
+| Delete / restore a category | Tap ⇅, then 🗑 or ↺ (all except "Sonstiges" can be deleted) |
 | Add an item again | Tap it under "Schon mal gekauft" (previously bought) |
 
 ### How categories are detected
@@ -114,7 +116,7 @@ actions:
 
 Items are stored in the to-do list. Extra data (cart, learned categories, store route) is stored in `.storage/cartsmart`.
 
-**WebSocket:** `cartsmart/subscribe` and `cartsmart/update` (`cart`, `learned`, `order`, `add_category`, `remove_category`)
+**WebSocket:** `cartsmart/subscribe` and `cartsmart/update` (`cart`, `learned`, `order`, `add_category`, `edit_category`, `remove_category`, `restore_category`)
 
 **Adding words:** edit `CATS` in `card.js`. A leading `=` means whole word only. Test with `node tests/guess.test.js`.
 

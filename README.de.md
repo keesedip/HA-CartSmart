@@ -9,7 +9,8 @@ Eine bessere Einkaufsliste für Home Assistant. Basis bleibt eine normale To-do-
 ## Funktionen
 - Automatische Kategorien mit Icons und Farben (lokal, ohne Cloud oder KI)
 - Manuelle Zuordnung, die sich die Liste merkt
-- Eigene Kategorien mit Icon
+- Kategorien anlegen, umbenennen, löschen, mit wählbarem Icon
+- Anzahl der offenen Artikel
 - Kategorien in der Reihenfolge deines Ladenwegs
 - Artikel innerhalb einer Kategorie per Drag & Drop sortieren
 - "Im Wagen" markieren und Einkauf abschließen
@@ -69,8 +70,9 @@ Neue Version laden, Home Assistant neu starten, Browser neu laden. In der Compan
 | Bearbeiten, Kategorie ändern, löschen | ✎ antippen, Feld erscheint oben |
 | Innerhalb einer Kategorie sortieren | Am Griff ☰ ziehen |
 | Ladenweg ändern | ⇅ antippen, Kategorien mit ▲ verschieben |
-| Eigene Kategorie anlegen | ⇅ antippen, Icon (Emoji) und Name eingeben, ＋. Artikel dann über ✎ zuordnen |
-| Eigene Kategorie löschen | ⇅ antippen, 🗑 neben der Kategorie |
+| Eigene Kategorie anlegen | ⇅ antippen, Icon auswählen (oder Emoji eingeben), Name eingeben, ✓. Artikel dann über ✎ zuordnen |
+| Kategorie umbenennen / Icon ändern | ⇅ antippen, ✎ neben der Kategorie |
+| Kategorie löschen / wiederherstellen | ⇅ antippen, 🗑 bzw. ↺ (alle außer „Sonstiges“ lassen sich löschen) |
 | Wieder auf die Liste setzen | Unter "Schon mal gekauft" antippen |
 
 ### Kategorieerkennung
@@ -130,7 +132,7 @@ Artikel liegen in der To-do-Liste. Zusatzdaten (im Wagen, gelernte Kategorien, L
 
 ### WebSocket
 - `cartsmart/subscribe`
-- `cartsmart/update` mit `cart`, `learned`, `order`, `add_category`, `remove_category`
+- `cartsmart/update` mit `cart`, `learned`, `order`, `add_category`, `edit_category`, `remove_category`, `restore_category`
 
 ### Wörter ergänzen
 In `card.js` unter `CATS` eintragen. `=` vor einem Wort bedeutet: nur als ganzes Wort. Test: `node tests/guess.test.js`
