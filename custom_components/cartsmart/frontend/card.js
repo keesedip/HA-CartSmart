@@ -62,9 +62,9 @@ class CartSmartCard extends HTMLElement {
   custom() { return this.meta.custom || []; }
   catId(c) { return c.id || c.name; }
   allCats() { return Object.keys(CATS).filter(c => c !== "Sonstiges").concat(this.custom().map(c => this.catId(c)), "Sonstiges"); }
-  hidden(id) { return !!this.meta.edits?.[id]?.hidden; }
+  isDeleted(id) { return !!this.meta.edits?.[id]?.hidden; }
   order() {
-    const all = this.allCats().filter(c => !this.hidden(c));
+    const all = this.allCats().filter(c => !this.isDeleted(c));
     const o = this.meta.order.filter(c => all.includes(c));
     for (const c of all.filter(c => !o.includes(c))) {
       const last = o.indexOf("Sonstiges");
@@ -197,7 +197,7 @@ h4{margin:6px 0 2px}.group{border-left:4px solid;border-radius:8px;padding:2px 8
     this.shadowRoot.getElementById("count").textContent = `🛒 ${open.length} ${open.length === 1 ? "offener Artikel" : "offene Artikel"}${inCart ? ` · ${inCart} im Wagen` : ""}`;
     if (this.sorting) {
       list.innerHTML = "<h4>Ladenweg</h4>" + order.map((c, n) => { const i = this.info(c); return `<div class="row item"><span class="name">${n+1}. ${esc(i.icon)} ${esc(i.name)}</span><button data-a="editcat" data-id="${n}" title="Umbenennen / Icon ändern">✎</button>${c === "Sonstiges" ? "" : `<button data-a="delcat" data-id="${n}" title="Kategorie löschen">🗑</button>`}${n ? `<button data-a="up" data-id="${n}">▲</button>` : ""}</div>`; }).join("");
-      const gone = this.allCats().filter(c => this.hidden(c));
+      const gone = this.allCats().filter(c => this.isDeleted(c));
       if (gone.length) list.innerHTML += `<h4>Gelöschte Kategorien</h4><div class="chips">${gone.map(c => `<button data-a="restore" data-id="${esc(c)}">↺ ${esc(this.info(c).icon)} ${esc(this.info(c).name)}</button>`).join("")}</div>`;
       return;
     }
