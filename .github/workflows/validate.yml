@@ -11,3 +11,4 @@ jobs:
           category: integration
           ignore: brands
       - run: node tests/guess.test.js
+      - run: node tests/card.test.js

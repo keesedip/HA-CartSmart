@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.2.1
+- Fehler behoben: Die Karte war seit 1.2.0 unsichtbar
+
 ## 1.2.0
 - Alle Kategorien umbenennen, mit anderem Icon versehen oder löschen (gelöschte Standardkategorien lassen sich wiederherstellen)
 - Icon-Auswahl für Kategorien
