@@ -1,3 +1,5 @@
+<p align="center"><img src="custom_components/cartsmart/brand/icon.png" alt="HA CartSmart Icon" width="128"></p>
+
 # HA CartSmart
 
 **Smart Shopping Lists for Home Assistant**
