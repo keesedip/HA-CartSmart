@@ -100,6 +100,11 @@ def ws_subscribe(hass, connection, msg):
     vol.Optional("cart"): {str: bool},
     vol.Optional("learned"): {str: str},
     vol.Optional("order"): [str],
+    vol.Optional("add_category"): {
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Required("icon"): vol.All(str, vol.Length(max=8)),
+    },
+    vol.Optional("remove_category"): str,
 })
 @callback
 def ws_update(hass, connection, msg):
@@ -112,6 +117,16 @@ def ws_update(hass, connection, msg):
     data["learned"].update(msg.get("learned", {}))
     if "order" in msg:
         data["order"] = msg["order"]
+    custom = data.setdefault("custom", [])
+    if "add_category" in msg:
+        new = msg["add_category"]
+        if all(c["name"] != new["name"] for c in custom):
+            custom.append(new)
+    if "remove_category" in msg:
+        name = msg["remove_category"]
+        data["custom"] = [c for c in custom if c["name"] != name]
+        data["order"] = [c for c in data["order"] if c != name]
+        data["learned"] = {k: v for k, v in data["learned"].items() if v != name}
     store.async_delay_save(lambda: data, 1)
     async_dispatcher_send(hass, DOMAIN)
     connection.send_result(msg["id"])
