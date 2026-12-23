@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.1.0
+- Eigene Kategorien mit Icon anlegen und löschen
+- Icon für die Integration
+
 ## 1.0.1
 - Version wird nur noch in der `manifest.json` gepflegt
 - Automatische Prüfung und `.gitignore` ergänzt

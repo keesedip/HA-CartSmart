@@ -39,6 +39,8 @@ function guess(name) {
   return best;
 }
 
+const COLORS = ["#7aa35a","#5a8fb0","#b06a8f","#b08a4a","#7a6fb8","#4f9a8a"];
+
 class CartSmartCard extends HTMLElement {
   setConfig(c) { this.cfg = { entity: "todo.einkaufsliste", ...c }; this.items = []; this.meta = {cart:{},learned:{},order:[]}; }
   getCardSize() { return 8; }
@@ -55,11 +57,32 @@ class CartSmartCard extends HTMLElement {
   }
   meta_(data) { return this._hass.callWS({type:"cartsmart/update", ...data}); }
   todo(service, data) { return this._hass.callService("todo", service, data, {entity_id:this.cfg.entity}); }
+  custom() { return this.meta.custom || []; }
   order() {
-    const o = this.meta.order.filter(c => c in CATS);
-    return o.concat(Object.keys(CATS).filter(c => !o.includes(c)));
+    const all = Object.keys(CATS).filter(c => c !== "Sonstiges").concat(this.custom().map(c => c.name), "Sonstiges");
+    const o = this.meta.order.filter(c => all.includes(c));
+    for (const c of all.filter(c => !o.includes(c))) {
+      const last = o.indexOf("Sonstiges");
+      o.splice(last < 0 ? o.length : last, 0, c);
+    }
+    return o;
   }
-  cat(i) { const k = key(i.summary); return this.meta.learned[k] || guess(k); }
+  style_(cat) {
+    if (Object.hasOwn(STYLE, cat)) return STYLE[cat];
+    const n = this.custom().findIndex(c => c.name === cat);
+    return [esc(this.custom()[n].icon), COLORS[n % COLORS.length]];
+  }
+  cat(i) {
+    const k = key(i.summary), own = this.meta.learned[k];
+    return own && this.order().includes(own) ? own : guess(k);
+  }
+  addCategory() {
+    const r = this.shadowRoot, name = r.getElementById("cn"), icon = r.getElementById("ci"), value = name.value.trim();
+    if (!value) return;
+    if (this.order().some(c => c.toLowerCase() === value.toLowerCase())) { alert("Diese Kategorie gibt es schon."); return; }
+    this.meta_({add_category:{name:value, icon:icon.value.trim() || "🏷️"}});
+    name.value = icon.value = "";
+  }
   add(text) {
     text = text.trim(); if (!text) return;
     const old = this.items.find(i => key(i.summary) === key(text));
@@ -74,23 +97,26 @@ ha-card{padding:12px}.row{display:flex;gap:8px;align-items:center}
 input,select{flex:1;min-width:0;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
 button{font:inherit;min-height:42px;min-width:42px;border:0;border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}
 h4{margin:6px 0 2px}.group{border-left:4px solid;border-radius:8px;padding:2px 8px;margin-top:10px}.group .item:last-child{border:0}.item{border-bottom:1px solid var(--divider-color);padding:4px 0}
-.name{flex:1;overflow-wrap:anywhere}.in .name{text-decoration:line-through;opacity:.5}.grip{touch-action:none;user-select:none;cursor:grab;padding:10px 12px;opacity:.6}.drag{background:var(--secondary-background-color);border-radius:8px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:0 12px}
-</style><ha-card><div class="row"><input id="new" placeholder="z. B. 2 l Milch"><button data-a="add">＋</button><button data-a="sort" title="Ladenweg">⇅</button></div><div id="edit"></div><div id="list"></div></ha-card>`;
+.name{flex:1;overflow-wrap:anywhere}.in .name{text-decoration:line-through;opacity:.5}#newcat{margin-top:10px}[hidden]{display:none!important}input.icon{flex:0 0 3em;text-align:center}.grip{touch-action:none;user-select:none;cursor:grab;padding:10px 12px;opacity:.6}.drag{background:var(--secondary-background-color);border-radius:8px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:0 12px}
+</style><ha-card><div class="row"><input id="new" placeholder="z. B. 2 l Milch"><button data-a="add">＋</button><button data-a="sort" title="Ladenweg">⇅</button></div><div id="edit"></div><div id="newcat" class="row" hidden><input id="ci" class="icon" placeholder="🏷️" maxlength="4"><input id="cn" placeholder="Neue Kategorie" maxlength="40"><button data-a="addcat">＋</button></div><div id="list"></div></ha-card>`;
     const r = this.shadowRoot, input = r.getElementById("new");
     const send = () => { this.add(input.value); input.value = ""; };
     input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+    r.getElementById("cn").addEventListener("keydown", e => { if (e.key === "Enter") this.addCategory(); });
     r.addEventListener("pointerdown", e => this.drag(e));
     r.addEventListener("click", e => {
       const b = e.target.closest("[data-a]"); if (!b) return;
       const {a, id} = b.dataset, item = this.items.find(i => i.uid === id), edit = r.getElementById("edit");
       if (a === "add") send();
+      if (a === "addcat") this.addCategory();
+      if (a === "delcat") { const name = this.order()[+id]; if (confirm(`Kategorie "${name}" löschen? Ihre Artikel werden neu zugeordnet.`)) this.meta_({remove_category:name}); }
       if (a === "cart") this.meta_({cart:{[id]: !this.meta.cart[id]}});
       if (a === "again") this.add(item.summary);
       if (a === "sort") { this.sorting = !this.sorting; this.render(); }
       if (a === "up") { const o = this.order(), n = +id; [o[n-1], o[n]] = [o[n], o[n-1]]; this.meta_({order:o}); }
       if (a === "edit") {
         this.editing = item;
-        edit.innerHTML = `<h4>Bearbeiten</h4><div class="row"><input id="en" value="${esc(item.summary)}"></div><div class="row"><select id="ec">${this.order().map(c => `<option ${c === this.cat(item) ? "selected" : ""}>${c}</option>`).join("")}</select><button data-a="save">✓</button><button data-a="del">🗑</button><button data-a="close">✕</button></div>`;
+        edit.innerHTML = `<h4>Bearbeiten</h4><div class="row"><input id="en" value="${esc(item.summary)}"></div><div class="row"><select id="ec">${this.order().map(c => `<option ${c === this.cat(item) ? "selected" : ""}>${esc(c)}</option>`).join("")}</select><button data-a="save">✓</button><button data-a="del">🗑</button><button data-a="close">✕</button></div>`;
       }
       if (a === "save") {
         const name = r.getElementById("en").value.trim(), old = this.editing;
@@ -139,14 +165,16 @@ h4{margin:6px 0 2px}.group{border-left:4px solid;border-radius:8px;padding:2px 8
   render() {
     if (this.dragging) return;
     const list = this.shadowRoot.getElementById("list"), order = this.order();
+    this.shadowRoot.getElementById("newcat").hidden = !this.sorting;
     if (this.sorting) {
-      list.innerHTML = "<h4>Ladenweg</h4>" + order.map((c, n) => `<div class="row item"><span class="name">${n+1}. ${STYLE[c][0]} ${c}</span>${n ? `<button data-a="up" data-id="${n}">▲</button>` : ""}</div>`).join("");
+      list.innerHTML = "<h4>Ladenweg</h4>" + order.map((c, n) => `<div class="row item"><span class="name">${n+1}. ${this.style_(c)[0]} ${esc(c)}</span>${Object.hasOwn(CATS, c) ? "" : `<button data-a="delcat" data-id="${n}" title="Kategorie löschen">🗑</button>`}${n ? `<button data-a="up" data-id="${n}">▲</button>` : ""}</div>`).join("");
       return;
     }
     const open = this.items.filter(i => i.status === "needs_action"), cart = this.meta.cart;
     let html = order.map(c => {
       const rows = open.filter(i => this.cat(i) === c).sort((a, b) => !!cart[a.uid] - !!cart[b.uid]);
-      return rows.length ? `<div class="group" style="border-color:${STYLE[c][1]};background:${STYLE[c][1]}14"><h4>${STYLE[c][0]} ${c}</h4>` + rows.map(i => `<div class="row item ${cart[i.uid] ? "in" : ""}"><button data-a="cart" data-id="${esc(i.uid)}">${cart[i.uid] ? "✓" : "○"}</button><span class="name">${esc(i.summary)}</span>${cart[i.uid] ? "" : `<span class="grip" data-uid="${esc(i.uid)}" title="Ziehen zum Sortieren">☰</span>`}<button data-a="edit" data-id="${esc(i.uid)}">✎</button></div>`).join("") + "</div>" : "";
+      const [icon, color] = this.style_(c);
+      return rows.length ? `<div class="group" style="border-color:${color};background:${color}14"><h4>${icon} ${esc(c)}</h4>` + rows.map(i => `<div class="row item ${cart[i.uid] ? "in" : ""}"><button data-a="cart" data-id="${esc(i.uid)}">${cart[i.uid] ? "✓" : "○"}</button><span class="name">${esc(i.summary)}</span>${cart[i.uid] ? "" : `<span class="grip" data-uid="${esc(i.uid)}" title="Ziehen zum Sortieren">☰</span>`}<button data-a="edit" data-id="${esc(i.uid)}">✎</button></div>`).join("") + "</div>" : "";
     }).join("") || "<p>Die Liste ist leer.</p>";
     const n = open.filter(i => cart[i.uid]).length;
     if (n) html += `<p><button data-a="checkout" style="width:100%">Einkauf abschließen (${n})</button></p>`;
