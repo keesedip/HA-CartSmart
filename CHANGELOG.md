@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.1
+- Version wird nur noch in der `manifest.json` gepflegt
+- Automatische Prüfung und `.gitignore` ergänzt
+
 ## 1.0.0
 - Erste öffentliche Version
 - Kategorieerkennung bevorzugt ganze Wörter und Wortenden, deutlich größere Wortliste

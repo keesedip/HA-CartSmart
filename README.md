@@ -117,7 +117,7 @@ Items are stored in the to-do list. Extra data (cart, learned categories, store 
 
 **Known limitations:** German only; one monitored list for the event; extra data is shared by all cards; quantities are not added up.
 
-**Releasing:** bump the version in `manifest.json` and `__init__.py`, update `CHANGELOG.md`, create a GitHub release.
+**Releasing:** bump the version in `manifest.json`, update `CHANGELOG.md`, create a GitHub release.
 
 ## License
 MIT, see [LICENSE](LICENSE)
