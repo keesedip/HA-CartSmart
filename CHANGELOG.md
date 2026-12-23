@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.0
+- Alle Kategorien umbenennen, mit anderem Icon versehen oder löschen (gelöschte Standardkategorien lassen sich wiederherstellen)
+- Icon-Auswahl für Kategorien
+- Anzahl der offenen Artikel in der Karte
+
 ## 1.1.0
 - Eigene Kategorien mit Icon anlegen und löschen
 - Icon für die Integration

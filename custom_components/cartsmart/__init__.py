@@ -101,10 +101,17 @@ def ws_subscribe(hass, connection, msg):
     vol.Optional("learned"): {str: str},
     vol.Optional("order"): [str],
     vol.Optional("add_category"): {
+        vol.Optional("id"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Required("icon"): vol.All(str, vol.Length(max=8)),
+    },
+    vol.Optional("edit_category"): {
+        vol.Required("id"): vol.All(str, vol.Length(min=1, max=40)),
         vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
         vol.Required("icon"): vol.All(str, vol.Length(max=8)),
     },
     vol.Optional("remove_category"): str,
+    vol.Optional("restore_category"): str,
 })
 @callback
 def ws_update(hass, connection, msg):
@@ -118,15 +125,28 @@ def ws_update(hass, connection, msg):
     if "order" in msg:
         data["order"] = msg["order"]
     custom = data.setdefault("custom", [])
+    edits = data.setdefault("edits", {})  # Änderungen an Standardkategorien
     if "add_category" in msg:
-        new = msg["add_category"]
-        if all(c["name"] != new["name"] for c in custom):
+        new = dict(msg["add_category"])
+        new.setdefault("id", new["name"])
+        if all(c.get("id", c["name"]) != new["id"] for c in custom):
             custom.append(new)
-    if "remove_category" in msg:
-        name = msg["remove_category"]
-        data["custom"] = [c for c in custom if c["name"] != name]
-        data["order"] = [c for c in data["order"] if c != name]
-        data["learned"] = {k: v for k, v in data["learned"].items() if v != name}
+    if "edit_category" in msg:
+        new = msg["edit_category"]
+        own = next((c for c in custom if c.get("id", c["name"]) == new["id"]), None)
+        if own is not None:
+            own.update(new)
+        else:
+            edits.setdefault(new["id"], {}).update(name=new["name"], icon=new["icon"])
+    if (cat := msg.get("remove_category")) and cat != "Sonstiges":
+        rest = [c for c in custom if c.get("id", c["name"]) != cat]
+        if len(rest) == len(custom):
+            edits.setdefault(cat, {})["hidden"] = True
+        data["custom"] = rest
+        data["order"] = [c for c in data["order"] if c != cat]
+        data["learned"] = {k: v for k, v in data["learned"].items() if v != cat}
+    if "restore_category" in msg:
+        edits.get(msg["restore_category"], {}).pop("hidden", None)
     store.async_delay_save(lambda: data, 1)
     async_dispatcher_send(hass, DOMAIN)
     connection.send_result(msg["id"])
