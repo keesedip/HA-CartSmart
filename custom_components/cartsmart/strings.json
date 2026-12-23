@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA CartSmart",
+        "description": "Create a new list or use an existing one?",
+        "menu_options": {
+          "new": "Create a new list",
+          "existing": "Use an existing list"
+        }
+      },
+      "new": {
+        "title": "Create a new list",
+        "data": {
+          "name": "List name"
+        }
+      },
+      "existing": {
+        "title": "Use an existing list",
+        "data": {
+          "entity_id": "To-do list"
+        }
+      }
+    },
+    "error": {
+      "create_failed": "The list could not be created."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA CartSmart",
+        "data": {
+          "entity_id": "To-do list"
+        }
+      }
+    }
+  }
+}

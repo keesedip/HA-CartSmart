@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA CartSmart",
+        "description": "Soll eine neue Liste angelegt oder eine vorhandene verwendet werden?",
+        "menu_options": {
+          "new": "Neue Liste anlegen",
+          "existing": "Vorhandene Liste verwenden"
+        }
+      },
+      "new": {
+        "title": "Neue Liste anlegen",
+        "data": {
+          "name": "Name der Liste"
+        }
+      },
+      "existing": {
+        "title": "Vorhandene Liste verwenden",
+        "data": {
+          "entity_id": "To-do-Liste"
+        }
+      }
+    },
+    "error": {
+      "create_failed": "Die Liste konnte nicht angelegt werden."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA CartSmart",
+        "data": {
+          "entity_id": "To-do-Liste"
+        }
+      }
+    }
+  }
+}
