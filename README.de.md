@@ -138,7 +138,7 @@ In `card.js` unter `CATS` eintragen. `=` vor einem Wort bedeutet: nur als ganzes
 - Mengen werden nicht addiert
 
 ### Neue Version
-Version in `manifest.json` und `__init__.py` erhöhen, `CHANGELOG.md` ergänzen, GitHub-Release anlegen.
+Version in `manifest.json` erhöhen, `CHANGELOG.md` ergänzen, GitHub-Release anlegen.
 
 ## Lizenz
 MIT, siehe [LICENSE](LICENSE)

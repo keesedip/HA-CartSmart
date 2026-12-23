@@ -13,12 +13,12 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_integration
 
 DOMAIN = "cartsmart"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 URL = "/cartsmart/card.js"
 DEFAULT_LIST = "todo.einkaufsliste"
-VERSION = "1.0.0"
 
 
 async def async_setup(hass, config):
@@ -33,7 +33,9 @@ async def async_setup(hass, config):
     hass.data[DOMAIN] = (store, data)
     path = str(Path(__file__).parent / "frontend" / "card.js")
     await hass.http.async_register_static_paths([StaticPathConfig(URL, path, False)])
-    add_extra_js_url(hass, URL + "?v=" + VERSION)
+    # Die Version aus der manifest.json sorgt dafür, dass der Browser neue Karten lädt.
+    integration = await async_get_integration(hass, DOMAIN)
+    add_extra_js_url(hass, f"{URL}?v={integration.version}")
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_update)
     return True
