@@ -1,6 +1,7 @@
 checkout:
   fields:
     entity_id:
+      example: todo.einkaufsliste
       selector:
         entity:
           domain: todo
@@ -8,6 +9,7 @@ checkout:
 clear_cart:
   fields:
     entity_id:
+      example: todo.einkaufsliste
       selector:
         entity:
           domain: todo
