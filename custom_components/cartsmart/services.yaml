@@ -1,0 +1,13 @@
+checkout:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          domain: todo
+
+clear_cart:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          domain: todo

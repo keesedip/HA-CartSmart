@@ -23,7 +23,11 @@
       }
     },
     "error": {
-      "create_failed": "Die Liste konnte nicht angelegt werden."
+      "create_failed": "Die Liste konnte nicht angelegt werden.",
+      "invalid_name": "Bitte einen gültigen Listennamen eingeben."
+    },
+    "abort": {
+      "already_configured": "HA CartSmart ist bereits eingerichtet."
     }
   },
   "options": {
@@ -32,6 +36,28 @@
         "title": "HA CartSmart",
         "data": {
           "entity_id": "To-do-Liste"
+        }
+      }
+    }
+  },
+  "services": {
+    "checkout": {
+      "name": "Einkauf abschließen",
+      "description": "Markiert alle Artikel im Wagen als erledigt auf der To-do-Liste.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do-Liste",
+          "description": "Optionale To-do-Liste. Standardmäßig wird die konfigurierte CartSmart-Liste verwendet."
+        }
+      }
+    },
+    "clear_cart": {
+      "name": "Wagen leeren",
+      "description": "Entfernt die Markierung „Im Wagen“ ohne Artikel als erledigt zu markieren.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do-Liste",
+          "description": "Optionale To-do-Liste. Leer lassen, um alle Listen zurückzusetzen."
         }
       }
     }

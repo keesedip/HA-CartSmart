@@ -4,127 +4,123 @@
 
 **Smart Shopping Lists for Home Assistant**
 
-A better shopping list for Home Assistant, based on a standard to-do list, so voice control and automations keep working.
+A better shopping list for Home Assistant, built on top of a standard `todo` entity so voice control, companion apps, and automations keep working seamlessly.
 
-*The user interface, item recognition and blueprint are currently German only. [Deutsche Version](README.de.md)*
+*The card UI, item recognition, and blueprint are currently German only. [Deutsche Version](README.de.md)*
 
 ## Contents
 - [Features](#features)
 - [Installation](#installation)
 - [Usage](#usage)
-- [Notifications](#notifications)
+- [Notifications & Services](#notifications--services)
 - [Technical details](#technical-details)
 - [License](#license)
 
 ## Features
-- Automatic categories with icons and colors (local, no cloud or AI)
-- Manual category assignment that the list remembers
-- Create, rename and delete categories, with an icon picker
-- Count of open items
-- Categories ordered to match your route through the store
-- Drag and drop sorting within a category
-- Mark items as "in the cart" and complete your shopping trip
-- "Previously bought" for quickly adding items again
-- Event and blueprint for push notifications about new items
+- **Automatic local categorization** with icons, colors, and a comprehensive German grocery dictionary (no cloud or AI)
+- **Live category preview & autocomplete** while typing, with one-tap category override before adding
+- **Quantity badges & item notes** (stored in standard `todo` item `summary` and `description`)
+- **Learned manual assignments** that can be reset back to auto-detection anytime
+- **Full category management** — create, rename, recolor, pick icons, hide, restore, or reset defaults
+- **Store route ordering** via drag & drop or ▲/▼ buttons, plus drag & drop sorting within each category
+- **Shopping cart mode** with live progress bar, collapsible aisles, "Clear cart", and **Checkout with Undo toast**
+- **Visual Lovelace Card Editor** + Sections dashboard grid support (`getGridOptions`)
+- **Home Assistant services** (`cartsmart.checkout`, `cartsmart.clear_cart`), `cartsmart_item_added` event, and push notification blueprint (with optional sender exclusion)
 
 ## Installation
-A recent Home Assistant version is required. HA CartSmart can create the to-do list for you.
+A recent Home Assistant version is required. HA CartSmart can create the to-do list for you during setup.
 
 ### HACS
-1. Open HACS, menu ⋮, **Custom repositories**
+1. Open HACS → menu ⋮ → **Custom repositories**
 2. Add `https://github.com/keesedip/HA-CartSmart` with type **Integration**
 3. Download **HA CartSmart** and restart Home Assistant
 
 ### Manual
-Copy `custom_components/cartsmart` to `/config/custom_components/` and restart.
+Copy `custom_components/cartsmart` to `/config/custom_components/` and restart Home Assistant.
 
 ### Setup
 1. **Settings → Devices & services → Add integration → HA CartSmart**
-2. **Create a new list** (via Local To-do, suggested name `Einkaufsliste`) or **use an existing list**. You can change it later with **Configure**
-3. Reload your browser and add the card (no dashboard resource needed):
+2. Choose **Create a new list** (via Local To-do, suggested name `Einkaufsliste`) or **Use an existing list**. You can change it later via **Configure**
+3. Reload your browser and add the **HA CartSmart** card using the visual dashboard editor (no manual dashboard resource needed), or in YAML:
 
 ```yaml
 type: custom:cartsmart-card
 entity: todo.einkaufsliste
 ```
 
-### Updating
-Download the new version, restart Home Assistant and reload the browser. In the companion app, reset the frontend cache if needed.
+If `entity` is omitted, the card automatically uses the list configured in the integration.
 
-### Troubleshooting
-| Problem | Solution |
-|---|---|
-| "Custom element doesn't exist" | Is the integration added? Clear the browser cache |
-| No notification | Restarted after updating? Correct list selected? |
-| Wrong category | Assign it with ✎, the list remembers it |
+#### Card options
+| Option | Default | Description |
+|---|---|---|
+| `entity` | integration list | To-do entity (`todo.*`) |
+| `title` | entity name | Custom card title |
+| `show_header` | `true` | Show header, item count pills, and progress bar |
+| `show_history` | `true` | Show "Schon mal gekauft" quick-add chips |
+| `tap_row_to_check` | `true` | Tap anywhere on a row to toggle "in cart" |
+| `compact` | `false` | Compact row spacing |
+
+### Updating
+Download the new version, restart Home Assistant, and reload the browser. In the Companion App, reset the frontend cache if needed. Existing data in `.storage/cartsmart` is migrated automatically.
 
 ## Usage
 | Action | How |
 |---|---|
-| Add an item | Type it (e.g. `2 l Milch`), press Enter or ＋ |
-| Put it in the cart | Tap ○ |
-| Finish shopping | Button below the list completes all items in the cart |
-| Edit, change category, delete | Tap ✎, the form appears at the top |
-| Sort within a category | Drag the ☰ handle |
-| Change the store route | Tap ⇅, move categories with ▲ |
-| Create your own category | Tap ⇅, pick an icon (or type an emoji), enter a name, tap ✓. Then assign items with ✎ |
-| Rename a category / change its icon | Tap ⇅, then ✎ next to the category |
-| Delete / restore a category | Tap ⇅, then 🗑 or ↺ (all except "Sonstiges" can be deleted) |
-| Add an item again | Tap it under "Schon mal gekauft" (previously bought) |
+| Add an item | Type it (e.g. `2 l Milch`), pick an autocomplete suggestion or tap the category preview chip, press Enter or `+` |
+| Put it in the cart | Tap the row or circle |
+| Finish shopping | Tap **Einkauf abschließen** (with Undo toast) or **Leeren** to clear marks |
+| Edit item, note, or category | Tap the pencil icon to open the edit modal |
+| Sort within a category | Drag the `⋮⋮` handle |
+| Edit store route & categories | Tap the route icon in the header; drag categories or use ▲/▼, edit icon/color/name, or delete/restore |
+| Collapse an aisle | Tap the category header |
+| Add a past item again | Tap it under **Schon mal gekauft** |
 
-### How categories are detected
-1. Your own assignment always wins.
-2. "TK" at the start or "tiefkühl" in the name means frozen food.
-3. Otherwise the word list is used: whole word before word ending before substring.
-4. No match: "Sonstiges" (other).
+## Notifications & Services
 
-The same item with a different quantity counts as one item; the new entry replaces the old one. Assignments, store route and cart status are shared by all users and devices.
-
-## Notifications
 ### Blueprint
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fkeesedip%2FHA-CartSmart%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fcartsmart%2Fbenachrichtigung.yaml)
 
-HACS does not install blueprints. Use the button above, or import this address under **Settings → Automations → Blueprints**:
+HACS does not install blueprints automatically. Use the button above or import under **Settings → Automations → Blueprints**:
 
 `https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml`
 
-Then create an automation and choose your list and phones. The service name is derived from the device name (`notify.mobile_app_<device_name>`). If a phone was renamed, check the name under **Developer tools → Actions**.
+The blueprint optionally skips devices belonging to the person who added the item (`absender_ausschliessen`, enabled by default).
 
-### Your own automations
-The event `cartsmart_item_added` fires for new items and for completed items that are added again.
+### Event: `cartsmart_item_added`
+Fires when new items are added or completed items are re-added to the monitored list.
 
 | Field | Content |
 |---|---|
-| `entity_id` | monitored list |
-| `item` | new items, comma separated |
-| `open` | number of open items |
+| `entity_id` | Monitored list |
+| `item` | Newly open items, comma-separated |
+| `items` | List of newly open item names |
+| `open` | Total number of open items |
 
-```yaml
-triggers:
-  - trigger: event
-    event_type: cartsmart_item_added
-actions:
-  - action: persistent_notification.create
-    data:
-      message: "New: {{ trigger.event.data.item }}"
-```
+### Services
+- `cartsmart.checkout` — completes all items currently in the cart (optional `entity_id`, defaults to the configured list)
+- `cartsmart.clear_cart` — removes "in cart" marks without completing items (optional `entity_id`)
 
 ## Technical details
 | File | Purpose |
 |---|---|
-| `__init__.py` | Storage, WebSocket commands, event, loading the card |
-| `config_flow.py` | Setup and options |
-| `frontend/card.js` | Card and category detection |
+| `const.py` | Shared constants |
+| `store.py` | Validated, normalized metadata store (`.storage/cartsmart`) |
+| `__init__.py` | Integration setup, list watcher, WebSocket API, HA services |
+| `config_flow.py` | Config & options flow |
+| `services.yaml` | Home Assistant service definitions |
+| `frontend/card.js` | Lovelace card, visual card editor, and German item classifier |
 
-Items are stored in the to-do list. Extra data (cart, learned categories, store route) is stored in `.storage/cartsmart`.
+**WebSocket commands:**
+- `cartsmart/subscribe`
+- `cartsmart/update` (`cart`, `clear_cart`, `learned`, `order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`)
+- `cartsmart/checkout` & `cartsmart/undo_checkout`
 
-**WebSocket:** `cartsmart/subscribe` and `cartsmart/update` (`cart`, `learned`, `order`, `add_category`, `edit_category`, `remove_category`, `restore_category`)
-
-**Adding words:** edit `CATS` in `card.js`. A leading `=` means whole word only. Test with `node tests/guess.test.js`.
-
-**Known limitations:** German only; one monitored list for the event; extra data is shared by all cards; quantities are not added up.
-
-**Releasing:** bump the version in `manifest.json`, update `CHANGELOG.md`, create a GitHub release.
+**Tests:**
+```bash
+node tests/guess.test.js
+node tests/card.test.js
+python3 -m unittest discover -s tests -p "test_*.py" -v
+```
 
 ## License
 MIT, see [LICENSE](LICENSE)

@@ -1,216 +1,2844 @@
-const CATS = {
-"Drogerie":"rasierschaum,taschentücher,lotion,sonnencreme,mundspülung,zahnseide,haarspray,wattestäbchen,zahnpasta,zahnbürste,shampoo,duschgel,seife,deo,creme,rasier,windel,tampon,binden,pflaster,watte",
-"Brot/Backwaren":"brötchen,laugenstange,knäckebrot,zwieback,wrap,tortilla,brot,brötchen,toast,baguette,croissant,kuchen,brezel",
-"Nudeln & Soßen":"spätzle,gnocchi,tortellini,maultaschen,nudelsoße,bolognese,=reis,basmatireis,milchreis,nudel,spaghetti,penne,tomatensoße,tomatensauce,pesto,passierte,tomatenmark,lasagne,=reis",
-"Obst/Gemüse":"kiwi,ananas,mango,melone,pfirsich,nektarine,pflaume,kirsche,blumenkohl,kohlrabi,rotkohl,weißkohl,lauch,porree,sellerie,spinat,aubergine,radieschen,ingwer,petersilie,schnittlauch,basilikum,kräuter,rucola,spargel,kürbis,apfel,äpfel,banane,birne,traube,beere,zitrone,orange,mandarine,tomate,gurke,salat,paprika,zwiebel,knoblauch,kartoffel,möhre,karotte,zucchini,brokkoli,pilz,champignon,avocado,obst,gemüse",
-"Fleischtheke":"rouladen,kotelett,keule,pute,putenbrust,geschnetzeltes,rippchen,hackfleisch,=hack,fleisch,schnitzel,steak,hähnchen,filet,gulasch,braten,mett",
-"TK-Waren":"pizza,pommes,tiefkühl,fischstäbchen,rahmspinat",
-"Aufschnitt":"fleischsalat,lyoner,aufstrich,aufschnitt,salami,schinken,mortadella,leberwurst,wurst",
-"Kühltheke":"buttermilch,kefir,skyr,pudding,feta,gouda,emmentaler,parmesan,camembert,blätterteig,pizzateig,milch,butter,margarine,joghurt,quark,käse,sahne,schmand,=ei,eier,frischkäse,mozzarella,hefe,tofu",
-"Konserven/Vorräte":"kichererbsen,erbsen,sauerkraut,apfelmus,oliven,peperoni,thunfisch,kokosmilch,sonnenblumenöl,rapsöl,pulver,vanillezucker,puderzucker,stärke,grieß,couscous,bulgur,quinoa,cornflakes,konfitüre,sirup,sojasoße,gewürzgurken,zimt,kakao,kamillentee,pfefferminztee,früchtetee,suppe,suppen,dose,konserve,mais,bohnen,linsen,mehl,zucker,salz,pfeffer,gewürz,=öl,olivenöl,essig,kaffee,=tee,müsli,haferflocken,marmelade,honig,nutella,backpulver,brühe,senf,ketchup,mayo",
-"Getränke":"eistee,rotwein,weißwein,schorle,smoothie,mineralwasser,radler,wasser,sprudel,saft,cola,limo,bier,=wein,sekt,schorle",
-"Süßigkeiten":"spekulatius,waffeln,praline,marzipan,lebkuchen,popcorn,salzstangen,cracker,schoko,gummibär,chips,keks,bonbon,süßigkeit,lakritz,riegel,nüsse,flips",
-"Tierbedarf":"katzenfutter,hundefutter,katzenstreu,futter,kauknochen,katze,hunde,tierfutter,leckerli,streu,vogelfutter",
-"Haushalt":"brillenputztücher,putztücher,gelbe säcke,waschpulver,entkalker,klarspüler,spülmaschinensalz,frischhaltefolie,gefrierbeutel,staubsaugerbeutel,servietten,glühbirne,feuerzeug,streichhölzer,toilettenpapier,klopapier,küchenrolle,spülmittel,waschmittel,weichspüler,müllbeutel,schwamm,reiniger,alufolie,backpapier,batterie,kerze,tabs",
-"Spielwaren":"spielzeug,lego,puzzle,spielkarten",
-"Schreibwaren":"bleistift,marker,notizblock,tesafilm,stift,kuli,papier,heft,kleber,briefumschlag,geschenkpapier",
-"Eis":"=eis,eiscreme,speiseeis,eis am stiel",
-"Sonstiges":""};
-const STYLE = {"Drogerie":["🧴","#ab7ac6"],"Brot/Backwaren":["🥖","#c99a5b"],"Nudeln & Soßen":["🍝","#d9825b"],"Obst/Gemüse":["🥦","#6aa961"],"Fleischtheke":["🥩","#c66a6a"],"TK-Waren":["❄️","#5ba7c9"],"Aufschnitt":["🥓","#c97b8b"],"Kühltheke":["🥛","#6f93d1"],"Konserven/Vorräte":["🥫","#b08b6e"],"Getränke":["🥤","#4aa8a0"],"Süßigkeiten":["🍫","#a5745a"],"Tierbedarf":["🐾","#8c9a5b"],"Haushalt":["🧽","#d1b24f"],"Spielwaren":["🧸","#d18f4f"],"Schreibwaren":["✏️","#7d86c4"],"Eis":["🍦","#d58fb8"],"Sonstiges":["📦","#8f969c"]};
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const key = s => s.toLowerCase().replace(/^\s*\d+([.,]\d+)?\s*(x|kg|g|ml|l|stk|stück|pck|packung(en)?|dosen?|flaschen?)?(?=\s)/,'').trim();
+/**
+ * HA CartSmart Lovelace Card & Visual Card Editor
+ * Zero-dependency Web Components built for Home Assistant.
+ */
 
-// Rang: ganzes Wort (3) > Wortende (2) > irgendwo enthalten (1), bei Gleichstand der längere Treffer.
-// Im Deutschen bestimmt der hintere Wortteil die Warenart: "Orangensaft" ist ein Saft.
-function guess(name) {
-  if (/^tk[ -]|tiefkühl|tiefgekühl/.test(name)) return "TK-Waren";
-  const words = name.split(/[\s,()\/+.-]+/).filter(Boolean);
-  let best = "Sonstiges", top = 0;
-  for (const [cat, list] of Object.entries(CATS))
-    for (let w of list.split(",").filter(Boolean)) {
-      const exact = w[0] === "="; if (exact) w = w.slice(1);
-      let rank = 0;
-      if (words.includes(w) || (w.includes(" ") && name.includes(w))) rank = 3;
-      else if (!exact && words.some(x => ["", "n", "en", "e", "s"].some(end => x.endsWith(w + end)))) rank = 2;
-      else if (!exact && name.includes(w)) rank = 1;
-      const score = rank && rank * 100 + w.length;
-      if (score > top) { best = cat; top = score; }
+const FALLBACK_CATEGORY = "Sonstiges";
+const DEFAULT_ENTITY = "todo.einkaufsliste";
+
+const DEFAULT_CATEGORIES = [
+  {
+    id: "Obst/Gemüse",
+    icon: "🥦",
+    color: "#4caf50",
+    keywords: [
+      "apfel", "äpfel", "aprikose", "ananas", "aubergine", "avocado",
+      "banane", "basilikum", "beere", "birne", "blaubeere", "blumenkohl",
+      "brokkoli", "brombeere", "champignon", "chili", "dattel", "dill",
+      "eisbergsalat", "erdbeere", "feige", "feldsalat", "fenchel",
+      "frühlingszwiebel", "gemüse", "granatapfel", "grapefruit", "grünkohl",
+      "gurke", "heidelbeere", "himbeere", "ingwer", "johannisbeere", "kaki",
+      "karotte", "kartoffel", "kirsche", "kiwi", "knoblauch", "kohlrabi",
+      "koriander", "kräuter", "kürbis", "lauch", "limette", "litschi",
+      "mandarine", "mango", "mangold", "maracuja", "meerrettich", "melone",
+      "minze", "möhre", "nektarine", "obst", "orange", "oregano", "pak choi",
+      "paprika", "pastinake", "petersilie", "pfirsich", "pflaume", "pilz",
+      "pomelo", "porree", "radieschen", "rettich", "rhabarber", "rosenkohl",
+      "rosmarin", "rote bete", "rotkohl", "rucola", "salat", "salbei",
+      "schalotte", "schnittlauch", "sellerie", "spargel", "spinat",
+      "süßkartoffel", "thymian", "tomate", "traube", "wassermelone",
+      "weißkohl", "weintraube", "wirsing", "zitrone", "zucchini", "zwiebel",
+    ],
+  },
+  {
+    id: "Brot/Backwaren",
+    icon: "🥖",
+    color: "#c99a5b",
+    keywords: [
+      "bagel", "baguette", "berliner", "brezel", "brioche", "brot",
+      "brötchen", "burgerbrötchen", "ciabatta", "croissant", "fladenbrot",
+      "hefezopf", "knäckebrot", "kuchen", "laugenbrezel", "laugenbrötchen",
+      "laugenstange", "muffin", "naan", "pita", "rosinenbrötchen", "semmel",
+      "toast", "toastbrot", "tortilla", "vollkornbrot", "wrap", "zwieback",
+    ],
+  },
+  {
+    id: "Aufschnitt",
+    icon: "🥓",
+    color: "#c97b8b",
+    keywords: [
+      "aufschnitt", "aufstrich", "bierschinken", "bockwurst", "bratwurst",
+      "bündnerfleisch", "chorizo", "fleischsalat", "fleischwurst", "geflügelwurst",
+      "hummus", "jagdwurst", "kabanossi", "kochschinken", "krakauer",
+      "leberkäse", "leberwurst", "lyoner", "mettwurst", "mortadella",
+      "parmaschinken", "pastete", "putenaufschnitt", "putenbrustaufschnitt",
+      "rohschinken", "salami", "schinken", "schinkenspeck", "speck",
+      "teewurst", "weißwurst", "wiener", "wurst",
+    ],
+  },
+  {
+    id: "Fleischtheke",
+    icon: "🥩",
+    color: "#c66a6a",
+    keywords: [
+      "braten", "dorade", "ente", "filet", "fisch", "fischfilet", "fleisch",
+      "forelle", "garnelen", "geschnetzeltes", "gulasch", "=hack",
+      "hackfleisch", "hähnchen", "hähnchenbrust", "hering", "hühnchen",
+      "kabeljau", "kalb", "keule", "kotelett", "lachs", "lamm", "matjes",
+      "mett", "pute", "putenbrust", "rind", "rindfleisch", "rippchen",
+      "rouladen", "scampi", "schnitzel", "schwein", "schweinefleisch",
+      "seelachs", "steak", "tartar",
+    ],
+  },
+  {
+    id: "Kühltheke",
+    icon: "🥛",
+    color: "#5c89d6",
+    keywords: [
+      "ayran", "bergkäse", "blätterteig", "burrata", "butter", "buttermilch",
+      "camembert", "cheddar", "creme fraiche", "crème fraîche", "edamer",
+      "=ei", "eier", "emmentaler", "feta", "flammkuchenteig", "frischkäse",
+      "gorgonzola", "gouda", "guacamole", "hafermilch", "halloumi", "hefe",
+      "hefeteig", "hüttenkäse", "joghurt", "käse", "kefir", "kräuterbutter",
+      "kräuterquark", "mandelmilch", "margarine", "mascarpone", "milch",
+      "milchschnitte", "mozzarella", "obazda", "parmesan", "pecorino",
+      "pizzateig", "pudding", "quark", "raclette", "reibekäse", "ricotta",
+      "sahne", "saure sahne", "schafskäse", "schlagsahne", "schmand",
+      "schmelzkäse", "skyr", "sojamilch", "tilsiter", "tofu", "tzatziki",
+      "ziegenkäse",
+    ],
+  },
+  {
+    id: "Nudeln & Soßen",
+    icon: "🍝",
+    color: "#d9825b",
+    keywords: [
+      "basmatireis", "bolognese", "cannelloni", "farfalle", "fusilli",
+      "glasnudeln", "gnocchi", "jasminreis", "lasagne", "macaroni",
+      "maultaschen", "milchreis", "nudel", "nudelsoße", "passierte", "pasta",
+      "penne", "pesto", "ramen", "=reis", "rigatoni", "risotto", "risottoreis",
+      "schupfnudeln", "spaghetti", "spätzle", "tagliatelle", "tomatenmark",
+      "tomatensauce", "tomatensoße", "tortellini", "vollkornnudeln",
+    ],
+  },
+  {
+    id: "Konserven/Vorräte",
+    icon: "🥫",
+    color: "#b08b6e",
+    keywords: [
+      "agavendicksaft", "ahornsirup", "apfelmus", "backmischung", "backpulver",
+      "balsamico", "bbq", "bohnen", "brühe", "brühwürfel", "bulgur",
+      "cappuccino", "chiasamen", "cornflakes", "couscous", "curry",
+      "currypaste", "dose", "dosentomaten", "erbsen", "erdnussbutter",
+      "espresso", "essig", "früchtetee", "gelatine", "gewürz", "gewürzgurken",
+      "grieß", "haferflocken", "honig", "kaffee", "kaffeefilter",
+      "kaffeekapseln", "kaffeepads", "kakao", "kamillentee", "kapern",
+      "ketchup", "kichererbsen", "kokosmilch", "kondensmilch", "konfitüre",
+      "konserve", "kürbiskerne", "leinsamen", "linsen", "mais", "mandeln",
+      "marmelade", "mayo", "mayonnaise", "mehl", "müsli", "natron",
+      "nuss-nougat", "nutella", "=öl", "oliven", "olivenöl", "paniermehl",
+      "peperoni", "pfeffer", "pfefferminztee", "polenta", "puderzucker",
+      "pulver", "quinoa", "rapsöl", "reiswaffeln", "rosinen", "salz",
+      "sambal", "sauerkraut", "semmelbrösel", "senf", "sesam", "sirup",
+      "sojasauce", "sojasoße", "sonnenblumenkerne", "sonnenblumenöl",
+      "speisestärke", "sriracha", "stärke", "suppe", "suppen", "tabasco",
+      "tahini", "=tee", "thunfisch", "trockenhefe", "vanillezucker",
+      "worcester", "zimt", "zucker",
+    ],
+  },
+  {
+    id: "TK-Waren",
+    icon: "❄️",
+    color: "#4da6cc",
+    keywords: [
+      "backfisch", "fischstäbchen", "frühlingsrollen", "kartoffelpuffer",
+      "kroketten", "nuggets", "pizza", "pommes", "rahmspinat", "rösti",
+      "schlemmerfilet", "tiefkühl", "wedges",
+    ],
+  },
+  {
+    id: "Eis",
+    icon: "🍦",
+    color: "#d58fb8",
+    keywords: ["=eis", "eis am stiel", "eiscreme", "sorbet", "speiseeis", "wassereis"],
+  },
+  {
+    id: "Getränke",
+    icon: "🥤",
+    color: "#3fa79d",
+    keywords: [
+      "apfelschorle", "aperol", "bier", "bitter lemon", "bionade", "brause",
+      "cola", "eierlikör", "eistee", "energydrink", "fanta", "gin",
+      "ginger ale", "glühwein", "hugo", "kombucha", "limo", "limonade",
+      "likör", "malzbier", "mate", "mezzo mix", "mineralwasser", "nektar",
+      "pils", "prosecco", "radler", "red bull", "rotwein", "rum", "saft",
+      "schorle", "sekt", "smoothie", "spezi", "sprite", "sprudel", "tonic",
+      "wasser", "=wein", "weißwein", "weizen", "whisky", "wodka",
+    ],
+  },
+  {
+    id: "Süßigkeiten",
+    icon: "🍫",
+    color: "#a5745a",
+    keywords: [
+      "bonbon", "brownie", "cashews", "chips", "cracker", "dominosteine",
+      "erdnüsse", "flips", "fruchtgummi", "gummibär", "haribo", "haselnüsse",
+      "kaugummi", "keks", "knabber", "lakritz", "lebkuchen", "lutscher",
+      "marshmallow", "marzipan", "nachos", "nüsse", "pistazien", "popcorn",
+      "praline", "riegel", "salzbrezeln", "salzstangen", "schoko", "schokolade",
+      "spekulatius", "studentenfutter", "süßigkeit", "waffeln", "walnüsse",
+      "weingummi",
+    ],
+  },
+  {
+    id: "Drogerie",
+    icon: "🧴",
+    color: "#ab7ac6",
+    keywords: [
+      "abschminktücher", "aftershave", "augentropfen", "badesalz",
+      "binden", "bodylotion", "conditioner", "creme", "deo", "deoroller",
+      "deospray", "desinfektionsspray", "duschbad", "duschgel", "feuchttücher",
+      "gesichtscreme", "haargel", "haarkur", "haarspray", "haarspülung",
+      "haarwachs", "handcreme", "handseife", "ibuprofen", "insektenspray",
+      "kontaktlinsen", "kopfschmerztabletten", "kosmetiktücher", "labello",
+      "lippenbalsam", "lotion", "mückenspray", "mundspülung", "nagellack",
+      "nasenspray", "ohrstäbchen", "parfüm", "pflaster", "rasier",
+      "rasiergel", "rasierklingen", "rasierschaum", "seife", "shampoo",
+      "slipeinlagen", "sonnencreme", "tampon", "taschentücher", "tempo",
+      "watte", "wattestäbchen", "windel", "zahnbürste", "zahnpasta",
+      "zahnseide",
+    ],
+  },
+  {
+    id: "Haushalt",
+    icon: "🧽",
+    color: "#cfa93e",
+    keywords: [
+      "allzweckreiniger", "alufolie", "backpapier", "badreiniger", "batterie",
+      "biomüllbeutel", "brillenputztücher", "desinfektionsmittel", "entkalker",
+      "feuerzeug", "fleckenentferner", "frischhaltefolie", "gefrierbeutel",
+      "gelbe säcke", "geschirrspültabs", "glasreiniger", "glühbirne",
+      "gummihandschuhe", "kerze", "klarspüler", "klopapier", "küchenpapier",
+      "küchenrolle", "lappen", "mikrofasertuch", "müllbeutel", "müllsäcke",
+      "putztücher", "reiniger", "scheuermilch", "schwamm", "servietten",
+      "spülmaschinensalz", "spülmaschinentabs", "spülmittel", "stahlwolle",
+      "staubsaugerbeutel", "streichhölzer", "tabs", "teelichter",
+      "toilettenpapier", "topfschwamm", "waschkapseln", "waschmittel",
+      "waschpulver", "wc-ente", "wc-reiniger", "weichspüler", "zewa",
+      "zündhölzer",
+    ],
+  },
+  {
+    id: "Tierbedarf",
+    icon: "🐾",
+    color: "#8c9a5b",
+    keywords: [
+      "futter", "hunde", "hundefutter", "hundesnack", "katze", "katzenfutter",
+      "katzenmilch", "katzenstreu", "kauknochen", "leckerli", "nassfutter",
+      "streu", "tierfutter", "trockenfutter", "vogelfutter",
+    ],
+  },
+  {
+    id: "Spielwaren",
+    icon: "🧸",
+    color: "#d18f4f",
+    keywords: ["brettspiel", "lego", "playmobil", "puzzle", "spielkarten", "spielzeug"],
+  },
+  {
+    id: "Schreibwaren",
+    icon: "✏️",
+    color: "#7d86c4",
+    keywords: [
+      "bleistift", "briefmarke", "briefumschlag", "druckerpapier", "filzstift",
+      "geschenkpapier", "heft", "kleber", "klebestift", "kugelschreiber",
+      "kuli", "marker", "notizblock", "papier", "radiergummi", "stift",
+      "tesafilm", "textmarker",
+    ],
+  },
+  {
+    id: FALLBACK_CATEGORY,
+    icon: "📦",
+    color: "#8f969c",
+    keywords: [],
+  },
+];
+
+const DEFAULT_CATEGORY_MAP = Object.fromEntries(
+  DEFAULT_CATEGORIES.map((cat) => [cat.id, cat])
+);
+
+const COLOR_PALETTE = [
+  "#4caf50",
+  "#2d8659",
+  "#3fa79d",
+  "#4da6cc",
+  "#5c89d6",
+  "#7d86c4",
+  "#ab7ac6",
+  "#d58fb8",
+  "#c97b8b",
+  "#c66a6a",
+  "#d9825b",
+  "#d18f4f",
+  "#c99a5b",
+  "#cfa93e",
+  "#8c9a5b",
+  "#a5745a",
+  "#b08b6e",
+  "#8f969c",
+];
+
+const ICON_CHOICES = [
+  ..."🥦🍎🥕🍞🥖🥐🧀🥛🥚🥩🐟🍗🥓🍝🍚🥫🧂🫒🍯☕🍵🧃🥤🍺🍷🍫🍬🍪🍦❄️🧴🪥🧻🧽🧺🍼👶🐾💊🌱🔋💡🔧✏️🧸🎁👕🚗🏷️📦".match(
+    /\p{Extended_Pictographic}\uFE0F?/gu
+  ),
+];
+
+const UNIT_PATTERN =
+  "(?:x|kg|g|mg|ml|cl|l|liter|stk\\.?|stück|st\\.?|pck\\.?|pkg\\.?|pack|packung(?:en)?|dose(?:n)?|flasche(?:n)?|fl\\.?|becher|glas|gläser|bund|netz(?:e)?|tafel(?:n)?|rolle(?:n)?|tüte(?:n)?|beutel|kasten|kästen|kopf|köpfe|scheibe(?:n)?|schale(?:n)?|kiste(?:n)?|tube(?:n)?)";
+
+const LEADING_QTY_RE = new RegExp(
+  `^(\\d+(?:[.,/]\\d+)?)\\s*(?:(${UNIT_PATTERN})(?=\\s|$)|(?=\\s))`,
+  "i"
+);
+
+const TRAILING_QTY_RE = new RegExp(
+  `\\s+(\\d+(?:[.,/]\\d+)?\\s*${UNIT_PATTERN})$`,
+  "i"
+);
+
+/**
+ * Split an item summary into optional quantity/unit and display name.
+ * Preserves the full text if stripping would leave an empty name.
+ */
+function parseQuantity(summary) {
+  const raw = String(summary ?? "").trim();
+  if (!raw) return { qty: "", name: "" };
+
+  const lead = raw.match(LEADING_QTY_RE);
+  if (lead) {
+    const qty = lead[0].trim();
+    const rest = raw.slice(lead[0].length).trim();
+    if (rest && !rest.startsWith("%")) {
+      return { qty, name: rest };
     }
+  }
+
+  const trail = raw.match(TRAILING_QTY_RE);
+  if (trail) {
+    const qty = trail[1].trim();
+    const rest = raw.slice(0, raw.length - trail[0].length).trim();
+    if (rest) {
+      return { qty, name: rest };
+    }
+  }
+
+  return { qty: "", name: raw };
+}
+
+/**
+ * Normalize an item summary into a canonical lookup key for deduplication and learning.
+ */
+function normalizeKey(summary) {
+  const { name } = parseQuantity(summary);
+  return name.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Classify a German shopping item into one of the default categories.
+ * Priority: whole word (3) > German compound/plural word ending (2) > substring (1),
+ * breaking ties by longer keyword length.
+ */
+function guessCategory(input) {
+  const name = String(input ?? "").toLowerCase().trim();
+  if (!name) return FALLBACK_CATEGORY;
+  if (/^tk[ -]|tiefkühl|tiefgekühl/.test(name)) return "TK-Waren";
+
+  const words = name.split(/[\s,()/+.-]+/).filter(Boolean);
+  let best = FALLBACK_CATEGORY;
+  let bestScore = 0;
+
+  for (const cat of DEFAULT_CATEGORIES) {
+    for (let keyword of cat.keywords) {
+      const exactOnly = keyword.startsWith("=");
+      if (exactOnly) keyword = keyword.slice(1);
+
+      let rank = 0;
+      if (words.includes(keyword) || (keyword.includes(" ") && name.includes(keyword))) {
+        rank = 3;
+      } else if (
+        !exactOnly &&
+        words.some((word) =>
+          ["", "n", "en", "e", "s"].some((suffix) => word.endsWith(keyword + suffix))
+        )
+      ) {
+        rank = 2;
+      } else if (!exactOnly && name.includes(keyword)) {
+        rank = 1;
+      }
+
+      const score = rank ? rank * 100 + keyword.length : 0;
+      if (score > bestScore) {
+        best = cat.id;
+        bestScore = score;
+      }
+    }
+  }
+
   return best;
 }
 
-const COLORS = ["#7aa35a","#5a8fb0","#b06a8f","#b08a4a","#7a6fb8","#4f9a8a"];
+function escapeHtml(value) {
+  return String(value ?? "").replace(
+    /[&<>"]/g,
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch])
+  );
+}
 
-const ICONS = [..."🍎🥕🥦🍞🧀🥛🥚🥩🐟🍗🍝🍚🥫🧂🫒🍯☕🍵🧃🥤🍺🍷🍫🍬🍪🍦❄️🧴🪥🧻🧽🧺🍼👶🐾💊🌱🔋💡🔧✏️🧸🎁👕🚗🏷️📦".match(/\p{Extended_Pictographic}\uFE0F?/gu)];
+const SVG = {
+  plus: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>`,
+  route: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h6v-2H3v2zm0-5h12v-2H3v2zm0-7v2h18V6H3z"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
+  drag: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h2v2H9V5zm4 0h2v2h-2V5zM9 11h2v2H9v-2zm4 0h2v2h-2v-2zm-4 6h2v2H9v-2zm4 0h2v2h-2v-2z"/></svg>`,
+  close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`,
+  up: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>`,
+  down: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>`,
+  undo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>`,
+  cart: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM7.16 14.26l.03-.12.9-1.64h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 3.5H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 14.37 5.48 16 7 16h12v-2H7.42c-.14 0-.25-.11-.26-.24z"/></svg>`,
+  chevron: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>`,
+};
 
-class CartSmartCard extends HTMLElement {
-  setConfig(c) { this.cfg = { entity: "todo.einkaufsliste", ...c }; this.items = []; this.meta = {cart:{},learned:{},order:[]}; }
-  getCardSize() { return 8; }
-  static getStubConfig() { return { entity: "todo.einkaufsliste" }; }
-  set hass(h) { this._hass = h; if (!this.shadowRoot) this.build(); this.subscribe(); }
-  connectedCallback() { if (this._hass) this.subscribe(); }
-  disconnectedCallback() { (this.subs || []).forEach(p => p.then(u => u()).catch(() => {})); this.subs = null; }
-  subscribe() {
-    if (this.subs || !this.isConnected) return;
-    const c = this._hass.connection;
-    this.subs = [
-      c.subscribeMessage(m => { this.items = m.items; this.render(); }, {type:"todo/item/subscribe", entity_id:this.cfg.entity}),
-      c.subscribeMessage(m => { this.meta = m; this.render(); }, {type:"cartsmart/subscribe"})];
+const CARD_STYLES = `
+:host {
+  display: block;
+  --cs-accent: #2d8659;
+  --cs-accent-hover: #246e49;
+  --cs-surface: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+  --cs-card: var(--ha-card-background, var(--card-background-color, #fff));
+  --cs-text: var(--primary-text-color, #212121);
+  --cs-muted: var(--secondary-text-color, #727272);
+  --cs-divider: var(--divider-color, rgba(127, 127, 127, 0.18));
+  --cs-danger: var(--error-color, #db4437);
+  --cs-radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+ha-card {
+  position: relative;
+  padding: 14px;
+  color: var(--cs-text);
+  overflow: visible;
+}
+
+.cs-card.compact { padding: 10px; }
+.cs-card.compact .item { min-height: 38px; padding: 3px 6px; }
+.cs-card.compact .group { margin-top: 8px; }
+
+svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  display: block;
+  pointer-events: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active { transform: scale(0.96); }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+
+[hidden] { display: none !important; }
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.header-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cs-surface);
+  color: var(--cs-muted);
+}
+
+.pill.cart {
+  background: color-mix(in srgb, var(--cs-accent) 16%, transparent);
+  color: var(--cs-accent);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  flex-shrink: 0;
+}
+
+.icon-btn:hover { background: color-mix(in srgb, var(--cs-text) 10%, transparent); }
+.icon-btn.active {
+  background: var(--cs-accent);
+  color: #fff;
+}
+
+.progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--cs-surface);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--cs-accent);
+  transition: width 0.25s ease;
+}
+
+/* Quick-add composer */
+.composer {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border-radius: var(--cs-radius);
+  border: 1px solid var(--cs-divider);
+  background: var(--cs-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input-wrap:focus-within {
+  border-color: var(--cs-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cs-accent) 18%, transparent);
+}
+
+.input-wrap input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--cs-text);
+  font: inherit;
+  padding: 10px 12px;
+  outline: none;
+}
+
+.cat-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  margin-right: 6px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  flex-shrink: 0;
+}
+
+.cat-preview:hover { filter: brightness(0.95); }
+
+.add-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--cs-accent);
+  color: #fff;
+  border-radius: var(--cs-radius);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.add-btn:hover { background: var(--cs-accent-hover); }
+
+.suggestions {
+  position: absolute;
+  left: 0;
+  right: 52px;
+  top: calc(100% + 4px);
+  z-index: 20;
+  background: var(--cs-card);
+  border: 1px solid var(--cs-divider);
+  border-radius: var(--cs-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+}
+
+.suggestion-item {
+  width: 100%;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 0;
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+.suggestion-item:hover,
+.suggestion-item.selected {
+  background: var(--cs-surface);
+}
+
+.suggestion-cat {
+  font-size: 0.76rem;
+  color: var(--cs-muted);
+  white-space: nowrap;
+}
+
+.quick-cat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--cs-surface);
+}
+
+.quick-cat-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--cs-card);
+  border: 1px solid var(--cs-divider);
+}
+
+.quick-cat-chip.active {
+  border-color: var(--cs-accent);
+  background: color-mix(in srgb, var(--cs-accent) 16%, transparent);
+  font-weight: 600;
+}
+
+/* Status / Error Banner */
+.banner {
+  padding: 12px 14px;
+  border-radius: var(--cs-radius);
+  background: color-mix(in srgb, var(--cs-danger) 12%, transparent);
+  color: var(--cs-danger);
+  font-size: 0.9rem;
+  margin-bottom: 10px;
+}
+
+/* Category Groups */
+.group {
+  border-left: 4px solid var(--cat-color, var(--cs-accent));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cat-color, var(--cs-accent)) 7%, var(--cs-card));
+  border-top: 1px solid color-mix(in srgb, var(--cat-color, var(--cs-accent)) 14%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--cat-color, var(--cs-accent)) 14%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--cat-color, var(--cs-accent)) 14%, transparent);
+  margin-top: 10px;
+  overflow: hidden;
+}
+
+.group-header {
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 10px 6px;
+  border-radius: 0;
+  font-weight: 700;
+  font-size: 0.88rem;
+  letter-spacing: 0.01em;
+}
+
+.group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.group-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cs-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.group-meta svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+
+.group.collapsed .group-meta svg { transform: rotate(-90deg); }
+.group.collapsed .group-items { display: none; }
+
+.group-items {
+  padding: 0 6px 4px;
+}
+
+/* Item Rows */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 4px;
+  border-top: 1px solid var(--cs-divider);
+  border-radius: 8px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.item:first-child { border-top: 0; }
+.item.tap-row { cursor: pointer; }
+.item.tap-row:hover { background: color-mix(in srgb, var(--cs-text) 4%, transparent); }
+
+.item.in-cart { opacity: 0.56; }
+.item.in-cart .item-name { text-decoration: line-through; }
+
+.item.flash {
+  animation: cs-flash 0.9s ease;
+}
+
+@keyframes cs-flash {
+  0%, 100% { background: transparent; }
+  30% { background: color-mix(in srgb, var(--cs-accent) 26%, transparent); }
+}
+
+.item.dragging {
+  background: var(--cs-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  opacity: 0.94;
+  position: relative;
+  z-index: 5;
+}
+
+.check-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.check-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--cs-text) 35%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.check-circle svg {
+  width: 14px;
+  height: 14px;
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.item.in-cart .check-circle {
+  background: var(--cs-accent);
+  border-color: var(--cs-accent);
+}
+
+.item.in-cart .check-circle svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qty-badge {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cat-color, var(--cs-accent)) 18%, transparent);
+  color: var(--cs-text);
+  white-space: nowrap;
+}
+
+.item-name {
+  font-size: 0.96rem;
+  overflow-wrap: anywhere;
+}
+
+.item-note {
+  font-size: 0.78rem;
+  color: var(--cs-muted);
+  overflow-wrap: anywhere;
+}
+
+.row-btn {
+  width: 34px;
+  height: 34px;
+  color: var(--cs-muted);
+  flex-shrink: 0;
+}
+
+.row-btn:hover {
+  color: var(--cs-text);
+  background: var(--cs-surface);
+}
+
+.row-btn.danger:hover {
+  color: var(--cs-danger);
+  background: color-mix(in srgb, var(--cs-danger) 12%, transparent);
+}
+
+.grip {
+  width: 32px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-muted);
+  opacity: 0.55;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.grip:hover { opacity: 1; }
+.grip:active { cursor: grabbing; }
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 26px 12px;
+  color: var(--cs-muted);
+}
+
+.empty-icon {
+  font-size: 2rem;
+  margin-bottom: 6px;
+  opacity: 0.75;
+}
+
+.empty-title {
+  font-weight: 600;
+  color: var(--cs-text);
+  margin-bottom: 2px;
+}
+
+.empty-sub {
+  font-size: 0.85rem;
+}
+
+/* Checkout Bar */
+.checkout-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.checkout-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--cs-accent);
+  color: #fff;
+  font-weight: 700;
+  border-radius: var(--cs-radius);
+}
+
+.checkout-btn:hover { background: var(--cs-accent-hover); }
+
+.secondary-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  font-weight: 600;
+  border-radius: var(--cs-radius);
+}
+
+.secondary-btn:hover { background: color-mix(in srgb, var(--cs-text) 12%, transparent); }
+
+/* History / Recently bought */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 8px;
+}
+
+.section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cs-muted);
+  margin: 0;
+}
+
+.link-btn {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cs-accent);
+  padding: 4px 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 34px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--cs-surface);
+  font-size: 0.86rem;
+  color: var(--cs-text);
+}
+
+.chip:hover {
+  background: color-mix(in srgb, var(--cs-accent) 16%, transparent);
+  color: var(--cs-text);
+}
+
+/* Store Route / Category Manager */
+.manager-panel {
+  border-radius: var(--cs-radius);
+  background: var(--cs-surface);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.manager-panel h4 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.form-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.field-input,
+.field-select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--cs-divider);
+  background: var(--cs-card);
+  color: var(--cs-text);
+}
+
+.field-input.icon-input {
+  flex: 0 0 54px;
+  text-align: center;
+  font-size: 1.15rem;
+  padding: 7px 4px;
+}
+
+.field-error {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--cs-danger);
+  font-weight: 500;
+}
+
+.color-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+
+.color-swatch.active {
+  border-color: var(--cs-text);
+  transform: scale(1.12);
+}
+
+.icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.icon-choice {
+  width: 36px;
+  height: 36px;
+  font-size: 1.18rem;
+  background: var(--cs-card);
+  border-radius: 8px;
+}
+
+.icon-choice.active {
+  outline: 2px solid var(--cs-accent);
+  background: color-mix(in srgb, var(--cs-accent) 14%, var(--cs-card));
+}
+
+.route-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.route-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--cs-surface);
+  border-left: 4px solid var(--cat-color, var(--cs-accent));
+}
+
+.route-row.dragging {
+  background: var(--cs-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  z-index: 5;
+}
+
+.route-index {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cs-muted);
+  width: 20px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.route-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cs-danger) 12%, var(--cs-card));
+  border: 1px solid color-mix(in srgb, var(--cs-danger) 35%, transparent);
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.danger-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  background: var(--cs-danger);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.small-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.primary-small-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--cs-accent);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+/* Modal Sheet (Item Edit) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--cs-card);
+  color: var(--cs-text);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--cs-divider);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.modal-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.modal-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cs-muted);
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.modal-footer-right {
+  display: flex;
+  gap: 8px;
+}
+
+/* Toast */
+.toast {
+  position: sticky;
+  bottom: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1f2933;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  z-index: 15;
+}
+
+.toast-action {
+  color: #f5ba42;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.toast-action:hover { background: rgba(255, 255, 255, 0.12); }
+`;
+
+const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
+
+class CartSmartCard extends BaseHTMLElement {
+  constructor() {
+    super();
+    this._hass = null;
+    this._config = {
+      entity: "",
+      title: "",
+      show_header: true,
+      show_history: true,
+      tap_row_to_check: true,
+      compact: false,
+    };
+    this._items = [];
+    this._meta = { cart: {}, learned: {}, order: [], custom: [], edits: {} };
+    this._subscribedEntity = null;
+    this._todoUnsub = null;
+    this._metaUnsub = null;
+    this._error = null;
+    this._loading = true;
+    this._routeMode = false;
+    this._collapsed = new Set();
+    this._showAllHistory = false;
+    this._dragging = false;
+    this._editingItem = null;
+    this._editingCategoryId = null;
+    this._selectedColor = COLOR_PALETTE[0];
+    this._pendingDeleteCategory = null;
+    this._pendingCategoryOverride = null;
+    this._showQuickCatPicker = false;
+    this._suggestionIndex = -1;
+    this._toastTimer = null;
+    this._toast = null;
+    this._flashUid = null;
+    this._shellBuilt = false;
   }
-  meta_(data) { return this._hass.callWS({type:"cartsmart/update", ...data}); }
-  todo(service, data) { return this._hass.callService("todo", service, data, {entity_id:this.cfg.entity}); }
-  custom() { return this.meta.custom || []; }
-  catId(c) { return c.id || c.name; }
-  allCats() { return Object.keys(CATS).filter(c => c !== "Sonstiges").concat(this.custom().map(c => this.catId(c)), "Sonstiges"); }
-  isDeleted(id) { return !!this.meta.edits?.[id]?.hidden; }
-  order() {
-    const all = this.allCats().filter(c => !this.isDeleted(c));
-    const o = this.meta.order.filter(c => all.includes(c));
-    for (const c of all.filter(c => !o.includes(c))) {
-      const last = o.indexOf("Sonstiges");
-      o.splice(last < 0 ? o.length : last, 0, c);
-    }
-    return o;
+
+  static getConfigElement() {
+    return document.createElement("cartsmart-card-editor");
   }
-  info(id) {
-    if (Object.hasOwn(STYLE, id)) {
-      const e = this.meta.edits?.[id] || {};
-      return {name: e.name || id, icon: e.icon || STYLE[id][0], color: STYLE[id][1]};
-    }
-    const n = this.custom().findIndex(c => this.catId(c) === id), c = this.custom()[n];
-    return {name: c.name, icon: c.icon, color: COLORS[n % COLORS.length]};
+
+  static getStubConfig(hass) {
+    const todoEntity =
+      hass?.states &&
+      Object.keys(hass.states).find((id) => id.startsWith("todo."));
+    return {
+      entity: todoEntity || DEFAULT_ENTITY,
+    };
   }
-  cat(i) {
-    const k = key(i.summary), own = this.meta.learned[k], order = this.order();
-    if (own && order.includes(own)) return own;
-    const auto = guess(k);
-    return order.includes(auto) ? auto : "Sonstiges";
-  }
-  openForm(id) {
-    this.catEdit = id;
-    const r = this.shadowRoot, info = id && this.info(id);
-    r.getElementById("ct").textContent = id ? "Kategorie bearbeiten" : "Neue Kategorie";
-    r.getElementById("ci").value = info ? info.icon : "";
-    r.getElementById("cn").value = info ? info.name : "";
-    r.getElementById("cancelcat").hidden = !id;
-  }
-  saveCategory() {
-    const r = this.shadowRoot, name = r.getElementById("cn").value.trim(), id = this.catEdit;
-    if (!name) return;
-    if (this.allCats().some(c => c !== id && this.info(c).name.toLowerCase() === name.toLowerCase())) { alert("Diese Kategorie gibt es schon (eventuell unter den gelöschten)."); return; }
-    const icon = r.getElementById("ci").value.trim() || "🏷️";
-    this.meta_(id ? {edit_category:{id, name, icon}} : {add_category:{id:"c_" + Date.now().toString(36), name, icon}});
-    this.openForm(null);
-  }
-  add(text) {
-    text = text.trim(); if (!text) return;
-    const old = this.items.find(i => key(i.summary) === key(text));
-    if (!old) return this.todo("add_item", {item:text});
-    const data = {item:old.uid, status:"needs_action"};
-    if (text !== key(text)) data.rename = text;
-    return this.todo("update_item", data);
-  }
-  build() {
-    this.attachShadow({mode:"open"}).innerHTML = `<style>
-ha-card{padding:12px}.row{display:flex;gap:8px;align-items:center}
-input,select{flex:1;min-width:0;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
-button{font:inherit;min-height:42px;min-width:42px;border:0;border-radius:8px;background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}
-h4{margin:6px 0 2px}.group{border-left:4px solid;border-radius:8px;padding:2px 8px;margin-top:10px}.group .item:last-child{border:0}.item{border-bottom:1px solid var(--divider-color);padding:4px 0}
-.name{flex:1;overflow-wrap:anywhere}.in .name{text-decoration:line-through;opacity:.5}#count{font-weight:600;margin-bottom:8px}.icons{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:140px;overflow:auto}.icons button{font-size:1.2em}[hidden]{display:none!important}input.icon{flex:0 0 3em;text-align:center}.grip{touch-action:none;user-select:none;cursor:grab;padding:10px 12px;opacity:.6}.drag{background:var(--secondary-background-color);border-radius:8px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:0 12px}
-</style><ha-card><div id="count"></div><div class="row"><input id="new" placeholder="z. B. 2 l Milch"><button data-a="add">＋</button><button data-a="sort" title="Ladenweg">⇅</button></div><div id="edit"></div><div id="catform" hidden><h4 id="ct">Neue Kategorie</h4><div class="row"><input id="ci" class="icon" placeholder="🏷️" maxlength="8"><input id="cn" placeholder="Name" maxlength="40"><button data-a="savecat" title="Speichern">✓</button><button data-a="cancelcat" id="cancelcat" title="Abbrechen" hidden>✕</button></div><div class="icons">${ICONS.map(i => `<button data-a="icon" data-id="${i}">${i}</button>`).join("")}</div></div><div id="list"></div></ha-card>`;
-    const r = this.shadowRoot, input = r.getElementById("new");
-    const send = () => { this.add(input.value); input.value = ""; };
-    input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-    r.getElementById("cn").addEventListener("keydown", e => { if (e.key === "Enter") this.saveCategory(); });
-    r.addEventListener("pointerdown", e => this.drag(e));
-    r.addEventListener("click", e => {
-      const b = e.target.closest("[data-a]"); if (!b) return;
-      const {a, id} = b.dataset, item = this.items.find(i => i.uid === id), edit = r.getElementById("edit");
-      if (a === "add") send();
-      if (a === "savecat") this.saveCategory();
-      if (a === "cancelcat") this.openForm(null);
-      if (a === "icon") r.getElementById("ci").value = id;
-      if (a === "editcat") { this.openForm(this.order()[+id]); r.getElementById("catform").scrollIntoView({block:"nearest"}); }
-      if (a === "delcat") {
-        const cat = this.order()[+id];
-        if (confirm(`Kategorie "${this.info(cat).name}" löschen? Ihre Artikel werden neu zugeordnet.`)) { this.meta_({remove_category:cat}); this.openForm(null); }
+
+  setConfig(config) {
+    const nextConfig = {
+      entity: "",
+      title: "",
+      show_header: true,
+      show_history: true,
+      tap_row_to_check: true,
+      compact: false,
+      ...(config || {}),
+    };
+    const prevEntity = this._resolveEntity();
+    this._config = nextConfig;
+    const nextEntity = this._resolveEntity();
+
+    if (this._shellBuilt) {
+      this._applyCardFlags();
+      if (prevEntity !== nextEntity) {
+        this._resubscribeTodo();
       }
-      if (a === "restore") this.meta_({restore_category:id});
-      if (a === "cart") this.meta_({cart:{[id]: !this.meta.cart[id]}});
-      if (a === "again") this.add(item.summary);
-      if (a === "sort") { this.sorting = !this.sorting; this.openForm(null); this.render(); }
-      if (a === "up") { const o = this.order(), n = +id; [o[n-1], o[n]] = [o[n], o[n-1]]; this.meta_({order:o}); }
-      if (a === "edit") {
-        this.editing = item;
-        edit.innerHTML = `<h4>Bearbeiten</h4><div class="row"><input id="en" value="${esc(item.summary)}"></div><div class="row"><select id="ec">${this.order().map(c => `<option value="${esc(c)}" ${c === this.cat(item) ? "selected" : ""}>${esc(this.info(c).name)}</option>`).join("")}</select><button data-a="save">✓</button><button data-a="del">🗑</button><button data-a="close">✕</button></div>`;
+      this._render();
+    }
+  }
+
+  getCardSize() {
+    return 6;
+  }
+
+  getGridOptions() {
+    return {
+      columns: 12,
+      min_columns: 6,
+      rows: "auto",
+      min_rows: 3,
+    };
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._shellBuilt) {
+      this._buildShell();
+    }
+    this._ensureSubscriptions();
+    this._renderHeaderTitle();
+  }
+
+  connectedCallback() {
+    if (this._hass) {
+      if (!this._shellBuilt) this._buildShell();
+      this._ensureSubscriptions();
+    }
+  }
+
+  disconnectedCallback() {
+    this._unsubscribeAll();
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+  }
+
+  _resolveEntity() {
+    return this._config.entity || this._meta.default_entity || DEFAULT_ENTITY;
+  }
+
+  _ensureSubscriptions() {
+    if (!this._hass?.connection || !this.isConnected) return;
+
+    if (!this._metaUnsub) {
+      this._metaUnsub = this._hass.connection
+        .subscribeMessage(
+          (msg) => {
+            const prevDefault = this._meta.default_entity;
+            this._meta = {
+              cart: {},
+              learned: {},
+              order: [],
+              custom: [],
+              edits: {},
+              ...msg,
+            };
+            if (!this._config.entity && prevDefault !== this._meta.default_entity) {
+              this._resubscribeTodo();
+            }
+            this._render();
+          },
+          { type: "cartsmart/subscribe" }
+        )
+        .catch((err) => {
+          this._metaUnsub = null;
+          this._error = `CartSmart-Verbindung fehlgeschlagen: ${err?.message || err}`;
+          this._render();
+        });
+    }
+
+    const targetEntity = this._resolveEntity();
+    if (!this._todoUnsub || this._subscribedEntity !== targetEntity) {
+      this._resubscribeTodo();
+    }
+  }
+
+  _resubscribeTodo() {
+    if (this._todoUnsub) {
+      this._todoUnsub.then((unsub) => unsub?.()).catch(() => {});
+      this._todoUnsub = null;
+    }
+    this._subscribedEntity = null;
+    if (!this._hass?.connection || !this.isConnected) return;
+
+    const entityId = this._resolveEntity();
+    this._subscribedEntity = entityId;
+    this._loading = true;
+    this._error = null;
+
+    this._todoUnsub = this._hass.connection
+      .subscribeMessage(
+        (msg) => {
+          this._items = Array.isArray(msg?.items) ? msg.items : [];
+          this._loading = false;
+          this._error = null;
+          this._render();
+        },
+        { type: "todo/item/subscribe", entity_id: entityId }
+      )
+      .catch((err) => {
+        this._todoUnsub = null;
+        this._loading = false;
+        this._error = `Liste "${entityId}" konnte nicht geladen werden (${err?.message || "nicht gefunden"}).`;
+        this._render();
+      });
+  }
+
+  _unsubscribeAll() {
+    if (this._todoUnsub) {
+      this._todoUnsub.then((unsub) => unsub?.()).catch(() => {});
+      this._todoUnsub = null;
+    }
+    if (this._metaUnsub) {
+      this._metaUnsub.then((unsub) => unsub?.()).catch(() => {});
+      this._metaUnsub = null;
+    }
+    this._subscribedEntity = null;
+  }
+
+  async _updateMeta(payload) {
+    try {
+      await this._hass.callWS({ type: "cartsmart/update", ...payload });
+    } catch (err) {
+      this._showToast(`Speichern fehlgeschlagen: ${err?.message || err}`);
+    }
+  }
+
+  async _callTodo(service, data) {
+    try {
+      await this._hass.callService("todo", service, data, {
+        entity_id: this._resolveEntity(),
+      });
+      return true;
+    } catch (err) {
+      this._showToast(`Aktion fehlgeschlagen: ${err?.message || err}`);
+      return false;
+    }
+  }
+
+  _getCustomCategories() {
+    return Array.isArray(this._meta.custom) ? this._meta.custom : [];
+  }
+
+  _getCategoryId(cat) {
+    return cat.id || cat.name;
+  }
+
+  _getAllCategoryIds() {
+    const builtins = DEFAULT_CATEGORIES.map((c) => c.id).filter(
+      (id) => id !== FALLBACK_CATEGORY
+    );
+    const customIds = this._getCustomCategories().map((c) => this._getCategoryId(c));
+    return [...builtins, ...customIds, FALLBACK_CATEGORY];
+  }
+
+  _isCategoryHidden(id) {
+    return Boolean(this._meta.edits?.[id]?.hidden);
+  }
+
+  _isBuiltinCategory(id) {
+    return Object.hasOwn(DEFAULT_CATEGORY_MAP, id);
+  }
+
+  _hasBuiltinEdits(id) {
+    const edit = this._meta.edits?.[id];
+    return Boolean(edit && (edit.name || edit.icon || edit.color));
+  }
+
+  _getOrderedCategories() {
+    const visible = this._getAllCategoryIds().filter((id) => !this._isCategoryHidden(id));
+    const savedOrder = Array.isArray(this._meta.order) ? this._meta.order : [];
+    const ordered = savedOrder.filter((id) => visible.includes(id));
+
+    for (const id of visible) {
+      if (!ordered.includes(id)) {
+        const fallbackIdx = ordered.indexOf(FALLBACK_CATEGORY);
+        ordered.splice(fallbackIdx < 0 ? ordered.length : fallbackIdx, 0, id);
       }
-      if (a === "save") {
-        const name = r.getElementById("en").value.trim(), old = this.editing;
-        if (name) {
-          this.meta_({learned:{[key(name)]: r.getElementById("ec").value}});
-          if (name !== old.summary) this.todo("update_item", {item:old.uid, rename:name});
+    }
+    return ordered;
+  }
+
+  _getCategoryInfo(id) {
+    if (this._isBuiltinCategory(id)) {
+      const base = DEFAULT_CATEGORY_MAP[id];
+      const edit = this._meta.edits?.[id] || {};
+      return {
+        id,
+        name: edit.name || base.id,
+        icon: edit.icon || base.icon,
+        color: edit.color || base.color,
+      };
+    }
+
+    const customList = this._getCustomCategories();
+    const index = customList.findIndex((c) => this._getCategoryId(c) === id);
+    const found = customList[index];
+    if (!found) {
+      const fallback = DEFAULT_CATEGORY_MAP[FALLBACK_CATEGORY];
+      return { id: FALLBACK_CATEGORY, name: fallback.id, icon: fallback.icon, color: fallback.color };
+    }
+    return {
+      id,
+      name: found.name,
+      icon: found.icon || "🏷️",
+      color: found.color || COLOR_PALETTE[index % COLOR_PALETTE.length],
+    };
+  }
+
+  _getItemCategory(summary) {
+    const itemKey = normalizeKey(summary);
+    const ordered = this._getOrderedCategories();
+    const learned = this._meta.learned?.[itemKey];
+    if (learned && ordered.includes(learned)) return learned;
+    const guessed = guessCategory(itemKey);
+    return ordered.includes(guessed) ? guessed : FALLBACK_CATEGORY;
+  }
+
+  _getDisplayTitle() {
+    if (this._config.title) return this._config.title;
+    const entityId = this._resolveEntity();
+    const stateObj = this._hass?.states?.[entityId];
+    return stateObj?.attributes?.friendly_name || "Einkaufsliste";
+  }
+
+  _showToast(message, actionLabel = null, actionHandler = null) {
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    this._toast = { message, actionLabel, actionHandler };
+    this._renderToast();
+    this._toastTimer = setTimeout(() => {
+      this._toast = null;
+      this._renderToast();
+    }, actionHandler ? 6500 : 3200);
+  }
+
+  _buildShell() {
+    this._shellBuilt = true;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>${CARD_STYLES}</style>
+      <ha-card class="cs-card" id="card-root">
+        <div class="header" id="header">
+          <div class="header-info">
+            <div class="header-title-row">
+              <h3 class="card-title" id="card-title"></h3>
+              <div class="pills" id="header-pills"></div>
+            </div>
+            <div class="progress-track" id="progress-track" hidden>
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="icon-btn" id="route-btn" data-action="toggle-route" title="Ladenweg & Kategorien">${SVG.route}</button>
+          </div>
+        </div>
+
+        <div class="composer" id="composer">
+          <div class="composer-row">
+            <div class="input-wrap">
+              <input id="new-input" type="text" autocomplete="off" placeholder="Artikel hinzufügen (z. B. 2 l Milch)">
+              <button type="button" class="cat-preview" id="cat-preview" data-action="toggle-quick-cat" hidden title="Kategorie vorab wählen"></button>
+            </div>
+            <button type="button" class="add-btn" data-action="add-item" title="Hinzufügen">${SVG.plus}</button>
+          </div>
+          <div class="suggestions" id="suggestions" hidden></div>
+          <div class="quick-cat-picker" id="quick-cat-picker" hidden></div>
+        </div>
+
+        <div class="banner" id="error-banner" hidden></div>
+        <div id="content"></div>
+        <div id="checkout-area"></div>
+        <div id="history-area"></div>
+        <div id="toast-area"></div>
+        <div id="modal-area"></div>
+      </ha-card>
+    `;
+
+    this._applyCardFlags();
+    this._bindEvents();
+    this._render();
+  }
+
+  _applyCardFlags() {
+    if (!this.shadowRoot) return;
+    const card = this.shadowRoot.getElementById("card-root");
+    card.classList.toggle("compact", Boolean(this._config.compact));
+    this.shadowRoot.getElementById("header").hidden = this._config.show_header === false;
+  }
+
+  _bindEvents() {
+    const root = this.shadowRoot;
+    const input = root.getElementById("new-input");
+
+    input.addEventListener("input", () => {
+      this._suggestionIndex = -1;
+      this._pendingCategoryOverride = null;
+      this._showQuickCatPicker = false;
+      this._renderComposerAssist();
+    });
+
+    input.addEventListener("keydown", (e) => {
+      const suggestions = this._getSuggestions(input.value);
+      if (e.key === "ArrowDown" && suggestions.length) {
+        e.preventDefault();
+        this._suggestionIndex = (this._suggestionIndex + 1) % suggestions.length;
+        this._renderComposerAssist();
+        return;
+      }
+      if (e.key === "ArrowUp" && suggestions.length) {
+        e.preventDefault();
+        this._suggestionIndex =
+          this._suggestionIndex <= 0 ? suggestions.length - 1 : this._suggestionIndex - 1;
+        this._renderComposerAssist();
+        return;
+      }
+      if (e.key === "Escape") {
+        this._suggestionIndex = -1;
+        this._showQuickCatPicker = false;
+        this._renderComposerAssist(true);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (this._suggestionIndex >= 0 && suggestions[this._suggestionIndex]) {
+          this._submitNewItem(suggestions[this._suggestionIndex].summary);
+        } else {
+          this._submitNewItem(input.value);
         }
       }
-      if (a === "del") { this.todo("remove_item", {item:this.editing.uid}); this.meta_({cart:{[this.editing.uid]:false}}); }
-      if (["save","del","close"].includes(a)) edit.innerHTML = "";
-      if (a === "checkout") {
-        const ids = this.items.filter(i => i.status === "needs_action" && this.meta.cart[i.uid]).map(i => i.uid);
-        ids.forEach(uid => this.todo("update_item", {item:uid, status:"completed"}));
-        this.meta_({cart:Object.fromEntries(ids.map(u => [u, false]))});
+    });
+
+    input.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (!this.shadowRoot) return;
+        const sugg = this.shadowRoot.getElementById("suggestions");
+        if (sugg) sugg.hidden = true;
+      }, 160);
+    });
+
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this._editingItem) {
+        this._closeEditModal();
+      }
+    });
+
+    root.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".suggestion-item")) {
+        e.preventDefault();
+        return;
+      }
+      this._handlePointerDrag(e);
+    });
+    root.addEventListener("click", (e) => this._handleClick(e));
+  }
+
+  _getSuggestions(query) {
+    const trimmed = query.trim().toLowerCase();
+    if (trimmed.length < 2) return [];
+    const openKeys = new Set(
+      this._items
+        .filter((i) => i.status === "needs_action")
+        .map((i) => normalizeKey(i.summary))
+    );
+    const seen = new Set();
+    const matches = [];
+    for (let idx = this._items.length - 1; idx >= 0; idx -= 1) {
+      const item = this._items[idx];
+      if (item.status !== "completed") continue;
+      const k = normalizeKey(item.summary);
+      if (!k || seen.has(k) || openKeys.has(k)) continue;
+      if (item.summary.toLowerCase().includes(trimmed) || k.includes(trimmed)) {
+        seen.add(k);
+        matches.push(item);
+        if (matches.length >= 5) break;
+      }
+    }
+    return matches;
+  }
+
+  _renderComposerAssist(forceHideSuggestions = false) {
+    const root = this.shadowRoot;
+    const input = root.getElementById("new-input");
+    const preview = root.getElementById("cat-preview");
+    const suggBox = root.getElementById("suggestions");
+    const picker = root.getElementById("quick-cat-picker");
+    const value = input.value.trim();
+
+    if (!value) {
+      preview.hidden = true;
+      suggBox.hidden = true;
+      picker.hidden = true;
+      return;
+    }
+
+    const activeCatId = this._pendingCategoryOverride || this._getItemCategory(value);
+    const info = this._getCategoryInfo(activeCatId);
+    preview.hidden = false;
+    preview.style.background = `color-mix(in srgb, ${info.color} 18%, transparent)`;
+    preview.innerHTML = `${escapeHtml(info.icon)} ${escapeHtml(info.name)}`;
+
+    const suggestions = forceHideSuggestions ? [] : this._getSuggestions(value);
+    if (suggestions.length) {
+      suggBox.hidden = false;
+      suggBox.innerHTML = suggestions
+        .map((item, idx) => {
+          const catInfo = this._getCategoryInfo(this._getItemCategory(item.summary));
+          return `<button type="button" class="suggestion-item ${idx === this._suggestionIndex ? "selected" : ""}" data-action="pick-suggestion" data-summary="${escapeHtml(item.summary)}">
+            <span>${escapeHtml(item.summary)}</span>
+            <span class="suggestion-cat">${escapeHtml(catInfo.icon)} ${escapeHtml(catInfo.name)}</span>
+          </button>`;
+        })
+        .join("");
+    } else {
+      suggBox.hidden = true;
+    }
+
+    if (this._showQuickCatPicker) {
+      picker.hidden = false;
+      picker.innerHTML = this._getOrderedCategories()
+        .map((catId) => {
+          const c = this._getCategoryInfo(catId);
+          return `<button type="button" class="quick-cat-chip ${catId === activeCatId ? "active" : ""}" data-action="pick-quick-cat" data-id="${escapeHtml(catId)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</button>`;
+        })
+        .join("");
+    } else {
+      picker.hidden = true;
+    }
+  }
+
+  async _submitNewItem(rawText) {
+    const text = String(rawText ?? "").trim();
+    if (!text) return;
+
+    const input = this.shadowRoot.getElementById("new-input");
+    const overrideCat = this._pendingCategoryOverride;
+    input.value = "";
+    this._pendingCategoryOverride = null;
+    this._showQuickCatPicker = false;
+    this._suggestionIndex = -1;
+    this._renderComposerAssist(true);
+
+    const itemKey = normalizeKey(text);
+    if (overrideCat && itemKey) {
+      await this._updateMeta({ learned: { [itemKey]: overrideCat } });
+    }
+
+    const existingOpen = this._items.find(
+      (i) => i.status === "needs_action" && normalizeKey(i.summary) === itemKey
+    );
+    if (existingOpen) {
+      if (existingOpen.summary !== text) {
+        const parsedNew = parseQuantity(text);
+        if (parsedNew.qty || existingOpen.summary.toLowerCase() !== text.toLowerCase()) {
+          await this._callTodo("update_item", {
+            item: existingOpen.uid,
+            rename: text,
+          });
+          this._showToast(`Aktualisiert: ${text}`);
+        } else {
+          this._showToast(`„${existingOpen.summary}“ steht bereits auf der Liste`);
+        }
+      } else {
+        this._showToast(`„${existingOpen.summary}“ steht bereits auf der Liste`);
+      }
+      this._flashItem(existingOpen.uid);
+      return;
+    }
+
+    const existingCompleted = this._items.find(
+      (i) => i.status === "completed" && normalizeKey(i.summary) === itemKey
+    );
+    if (existingCompleted) {
+      const payload = { item: existingCompleted.uid, status: "needs_action" };
+      if (existingCompleted.summary !== text) {
+        payload.rename = text;
+      }
+      await this._callTodo("update_item", payload);
+      return;
+    }
+
+    await this._callTodo("add_item", { item: text });
+  }
+
+  _flashItem(uid) {
+    this._flashUid = uid;
+    const row = this.shadowRoot?.querySelector(`.item[data-uid="${CSS.escape(uid)}"]`);
+    if (row) {
+      row.classList.remove("flash");
+      void row.offsetWidth;
+      row.classList.add("flash");
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    setTimeout(() => {
+      if (this._flashUid === uid) this._flashUid = null;
+    }, 1000);
+  }
+
+  async _handleCheckout() {
+    const inCartItems = this._items.filter(
+      (i) => i.status === "needs_action" && this._meta.cart[i.uid]
+    );
+    if (!inCartItems.length) return;
+    const uids = inCartItems.map((i) => i.uid);
+    const entityId = this._resolveEntity();
+
+    let completedUids = [];
+    try {
+      const res = await this._hass.callWS({
+        type: "cartsmart/checkout",
+        entity_id: entityId,
+        uids,
+      });
+      completedUids = Array.isArray(res?.completed) ? res.completed : uids;
+    } catch {
+      // Fallback for older backend without cartsmart/checkout
+      for (const uid of uids) {
+        const ok = await this._callTodo("update_item", { item: uid, status: "completed" });
+        if (ok) completedUids.push(uid);
+      }
+      if (completedUids.length) {
+        await this._updateMeta({
+          cart: Object.fromEntries(completedUids.map((u) => [u, false])),
+        });
+      }
+    }
+
+    if (completedUids.length) {
+      const label =
+        completedUids.length === 1
+          ? "1 Artikel abgehakt"
+          : `${completedUids.length} Artikel abgehakt`;
+      this._showToast(label, "Rückgängig", async () => {
+        try {
+          await this._hass.callWS({
+            type: "cartsmart/undo_checkout",
+            entity_id: entityId,
+            uids: completedUids,
+          });
+        } catch {
+          for (const uid of completedUids) {
+            await this._callTodo("update_item", { item: uid, status: "needs_action" });
+          }
+          await this._updateMeta({
+            cart: Object.fromEntries(completedUids.map((u) => [u, true])),
+          });
+        }
+        this._toast = null;
+        this._renderToast();
+      });
+    }
+  }
+
+  async _handleClearCart() {
+    const openInCart = this._items
+      .filter((i) => i.status === "needs_action" && this._meta.cart[i.uid])
+      .map((i) => i.uid);
+    if (!openInCart.length) return;
+    await this._updateMeta({ clear_cart: openInCart });
+  }
+
+  _openEditModal(item) {
+    this._editingItem = item;
+    this._renderModal();
+    requestAnimationFrame(() => {
+      const nameInput = this.shadowRoot?.getElementById("modal-item-name");
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.select();
       }
     });
   }
-  drag(e) {
-    const grip = e.target.closest(".grip"); if (!grip || this.dragging) return;
+
+  _closeEditModal() {
+    this._editingItem = null;
+    this._renderModal();
+  }
+
+  async _saveEditModal() {
+    const item = this._editingItem;
+    if (!item) return;
+    const root = this.shadowRoot;
+    const newName = root.getElementById("modal-item-name")?.value.trim();
+    const newNote = root.getElementById("modal-item-note")?.value.trim() ?? "";
+    const selectedCat = root.getElementById("modal-item-cat")?.value;
+    if (!newName) return;
+
+    const oldKey = normalizeKey(item.summary);
+    const newKey = normalizeKey(newName);
+    const autoCat = guessCategory(newKey);
+    const hadLearned = Boolean(this._meta.learned?.[newKey] || this._meta.learned?.[oldKey]);
+
+    if (selectedCat && (selectedCat !== autoCat || hadLearned)) {
+      const learnedPatch = { [newKey]: selectedCat };
+      if (oldKey && oldKey !== newKey && this._meta.learned?.[oldKey]) {
+        learnedPatch[oldKey] = null;
+      }
+      await this._updateMeta({ learned: learnedPatch });
+    }
+
+    const todoPatch = { item: item.uid };
+    let needsTodoUpdate = false;
+    if (newName !== item.summary) {
+      todoPatch.rename = newName;
+      needsTodoUpdate = true;
+    }
+    const oldNote = (item.description || "").trim();
+    if (newNote !== oldNote) {
+      todoPatch.description = newNote;
+      needsTodoUpdate = true;
+    }
+    if (needsTodoUpdate) {
+      await this._callTodo("update_item", todoPatch);
+    }
+
+    this._closeEditModal();
+  }
+
+  async _resetLearnedCategory() {
+    const item = this._editingItem;
+    if (!item) return;
+    const k = normalizeKey(item.summary);
+    if (k) {
+      await this._updateMeta({ learned: { [k]: null } });
+    }
+    const select = this.shadowRoot?.getElementById("modal-item-cat");
+    if (select) {
+      const guessed = guessCategory(k);
+      const ordered = this._getOrderedCategories();
+      select.value = ordered.includes(guessed) ? guessed : FALLBACK_CATEGORY;
+    }
+    const resetBtn = this.shadowRoot?.getElementById("modal-reset-learned");
+    if (resetBtn) resetBtn.hidden = true;
+  }
+
+  async _deleteEditingItem() {
+    const item = this._editingItem;
+    if (!item) return;
+    this._closeEditModal();
+    await this._callTodo("remove_item", { item: item.uid });
+    if (this._meta.cart[item.uid]) {
+      await this._updateMeta({ cart: { [item.uid]: false } });
+    }
+  }
+
+  _startCategoryForm(catId = null) {
+    this._editingCategoryId = catId;
+    this._pendingDeleteCategory = null;
+    if (catId) {
+      const info = this._getCategoryInfo(catId);
+      this._selectedColor = info.color;
+    } else {
+      const nextIdx = this._getCustomCategories().length % COLOR_PALETTE.length;
+      this._selectedColor = COLOR_PALETTE[nextIdx];
+    }
+    this._render();
+    requestAnimationFrame(() => {
+      const nameInput = this.shadowRoot?.getElementById("cat-name-input");
+      if (nameInput) {
+        nameInput.focus();
+        if (catId) nameInput.select();
+      }
+      this.shadowRoot?.getElementById("cat-manager-form")?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+  }
+
+  async _saveCategoryForm() {
+    const root = this.shadowRoot;
+    const nameInput = root.getElementById("cat-name-input");
+    const iconInput = root.getElementById("cat-icon-input");
+    const errorEl = root.getElementById("cat-form-error");
+    const name = nameInput?.value.trim() || "";
+    const icon = iconInput?.value.trim() || "🏷️";
+    const id = this._editingCategoryId;
+
+    if (!name) {
+      if (errorEl) {
+        errorEl.textContent = "Bitte einen Kategorienamen eingeben.";
+        errorEl.hidden = false;
+      }
+      return;
+    }
+
+    const duplicate = this._getAllCategoryIds().some(
+      (catId) =>
+        catId !== id &&
+        this._getCategoryInfo(catId).name.toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      if (errorEl) {
+        errorEl.textContent =
+          "Diese Kategorie gibt es bereits (eventuell unter den gelöschten).";
+        errorEl.hidden = false;
+      }
+      return;
+    }
+
+    if (id) {
+      await this._updateMeta({
+        edit_category: { id, name, icon, color: this._selectedColor },
+      });
+    } else {
+      await this._updateMeta({
+        add_category: {
+          id: `c_${Date.now().toString(36)}`,
+          name,
+          icon,
+          color: this._selectedColor,
+        },
+      });
+    }
+
+    this._editingCategoryId = null;
+    this._render();
+  }
+
+  async _handleClick(e) {
+    const actionEl = e.target.closest("[data-action]");
+    if (!actionEl) {
+      // Optional row-tap to toggle cart
+      if (this._config.tap_row_to_check !== false && !this._routeMode) {
+        const row = e.target.closest(".item[data-uid]");
+        if (row && !e.target.closest("button, .grip")) {
+          const uid = row.dataset.uid;
+          await this._updateMeta({ cart: { [uid]: !this._meta.cart[uid] } });
+        }
+      }
+      return;
+    }
+
+    const { action, id, uid, summary, color, icon } = actionEl.dataset;
+
+    switch (action) {
+      case "toggle-route":
+        this._routeMode = !this._routeMode;
+        this._editingCategoryId = null;
+        this._pendingDeleteCategory = null;
+        this._render();
+        break;
+
+      case "add-item":
+        await this._submitNewItem(this.shadowRoot.getElementById("new-input").value);
+        break;
+
+      case "pick-suggestion":
+        await this._submitNewItem(summary);
+        break;
+
+      case "toggle-quick-cat":
+        this._showQuickCatPicker = !this._showQuickCatPicker;
+        this._renderComposerAssist(true);
+        break;
+
+      case "pick-quick-cat":
+        this._pendingCategoryOverride = id;
+        this._showQuickCatPicker = false;
+        this._renderComposerAssist(true);
+        this.shadowRoot.getElementById("new-input")?.focus();
+        break;
+
+      case "toggle-group":
+        if (this._collapsed.has(id)) this._collapsed.delete(id);
+        else this._collapsed.add(id);
+        this._renderContent();
+        break;
+
+      case "toggle-cart":
+        await this._updateMeta({ cart: { [uid]: !this._meta.cart[uid] } });
+        break;
+
+      case "edit-item": {
+        const item = this._items.find((i) => i.uid === uid);
+        if (item) this._openEditModal(item);
+        break;
+      }
+
+      case "modal-backdrop":
+        if (e.target === actionEl) this._closeEditModal();
+        break;
+
+      case "modal-close":
+        this._closeEditModal();
+        break;
+
+      case "modal-save":
+        await this._saveEditModal();
+        break;
+
+      case "modal-delete":
+        await this._deleteEditingItem();
+        break;
+
+      case "modal-reset-learned":
+        await this._resetLearnedCategory();
+        break;
+
+      case "checkout":
+        await this._handleCheckout();
+        break;
+
+      case "clear-cart":
+        await this._handleClearCart();
+        break;
+
+      case "toast-action":
+        if (this._toast?.actionHandler) {
+          await this._toast.actionHandler();
+        }
+        break;
+
+      case "add-again":
+        await this._submitNewItem(summary);
+        break;
+
+      case "toggle-history":
+        this._showAllHistory = !this._showAllHistory;
+        this._renderHistory();
+        break;
+
+      case "pick-icon": {
+        const iconInput = this.shadowRoot.getElementById("cat-icon-input");
+        if (iconInput) iconInput.value = icon;
+        this.shadowRoot
+          .querySelectorAll(".icon-choice")
+          .forEach((b) => b.classList.toggle("active", b.dataset.icon === icon));
+        break;
+      }
+
+      case "pick-color":
+        this._selectedColor = color;
+        this.shadowRoot
+          .querySelectorAll(".color-swatch")
+          .forEach((b) => b.classList.toggle("active", b.dataset.color === color));
+        break;
+
+      case "save-cat":
+        await this._saveCategoryForm();
+        break;
+
+      case "cancel-cat":
+        this._editingCategoryId = null;
+        this._render();
+        break;
+
+      case "reset-cat":
+        if (this._editingCategoryId) {
+          await this._updateMeta({ reset_category: this._editingCategoryId });
+          this._editingCategoryId = null;
+          this._render();
+        }
+        break;
+
+      case "edit-cat":
+        this._startCategoryForm(id);
+        break;
+
+      case "ask-delete-cat":
+        this._pendingDeleteCategory = id;
+        this._renderContent();
+        break;
+
+      case "cancel-delete-cat":
+        this._pendingDeleteCategory = null;
+        this._renderContent();
+        break;
+
+      case "confirm-delete-cat":
+        if (this._pendingDeleteCategory) {
+          const catToRemove = this._pendingDeleteCategory;
+          this._pendingDeleteCategory = null;
+          if (this._editingCategoryId === catToRemove) this._editingCategoryId = null;
+          await this._updateMeta({ remove_category: catToRemove });
+        }
+        break;
+
+      case "restore-cat":
+        await this._updateMeta({ restore_category: id });
+        break;
+
+      case "move-cat-up": {
+        const order = this._getOrderedCategories();
+        const idx = order.indexOf(id);
+        if (idx > 0) {
+          [order[idx - 1], order[idx]] = [order[idx], order[idx - 1]];
+          await this._updateMeta({ order });
+        }
+        break;
+      }
+
+      case "move-cat-down": {
+        const order = this._getOrderedCategories();
+        const idx = order.indexOf(id);
+        if (idx >= 0 && idx < order.length - 1) {
+          [order[idx], order[idx + 1]] = [order[idx + 1], order[idx]];
+          await this._updateMeta({ order });
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  _handlePointerDrag(e) {
+    const grip = e.target.closest(".grip");
+    if (!grip || this._dragging) return;
     e.preventDefault();
-    const row = grip.closest(".item"), group = row.parentNode;
-    this.dragging = true; row.classList.add("drag");
-    const move = ev => {
-      for (const other of group.querySelectorAll(".item")) {
-        if (other === row || !other.querySelector(".grip")) continue;
+
+    const dragType = grip.dataset.dragType;
+    const row = grip.closest(dragType === "category" ? ".route-row" : ".item");
+    if (!row) return;
+    const container = row.parentNode;
+
+    this._dragging = true;
+    row.classList.add("dragging");
+    if (grip.setPointerCapture) {
+      try {
+        grip.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic events
+      }
+    }
+
+    const rowSelector = dragType === "category" ? ".route-row" : ".item";
+
+    const onMove = (ev) => {
+      for (const other of container.querySelectorAll(rowSelector)) {
+        if (other === row) continue;
+        if (dragType !== "category" && !other.querySelector(".grip")) continue;
         const box = other.getBoundingClientRect();
         if (ev.clientY > box.top && ev.clientY < box.bottom) {
-          group.insertBefore(row, ev.clientY < box.top + box.height / 2 ? other : other.nextSibling);
+          const insertBeforeNode =
+            ev.clientY < box.top + box.height / 2 ? other : other.nextSibling;
+          container.insertBefore(row, insertBeforeNode);
           break;
         }
       }
     };
-    const end = async () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      const msg = {type:"todo/item/move", entity_id:this.cfg.entity, uid:grip.dataset.uid};
-      const prev = row.previousElementSibling?.querySelector(".grip");
-      if (prev) msg.previous_uid = prev.dataset.uid;
-      try { await this._hass.callWS(msg); } finally { this.dragging = false; this.render(); }
+
+    const onEnd = async () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      row.classList.remove("dragging");
+
+      try {
+        if (dragType === "category") {
+          const nextOrder = [...container.querySelectorAll(".route-row")].map(
+            (el) => el.dataset.catId
+          );
+          await this._updateMeta({ order: nextOrder });
+        } else {
+          const msg = {
+            type: "todo/item/move",
+            entity_id: this._resolveEntity(),
+            uid: grip.dataset.uid,
+          };
+          const prevGrip = row.previousElementSibling?.querySelector(".grip");
+          if (prevGrip?.dataset?.uid) {
+            msg.previous_uid = prevGrip.dataset.uid;
+          }
+          await this._hass.callWS(msg);
+        }
+      } catch (err) {
+        this._showToast(`Sortieren fehlgeschlagen: ${err?.message || err}`);
+      } finally {
+        this._dragging = false;
+        this._render();
+      }
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   }
-  render() {
-    if (this.dragging) return;
-    const list = this.shadowRoot.getElementById("list"), order = this.order();
-    this.shadowRoot.getElementById("catform").hidden = !this.sorting;
-    const open = this.items.filter(i => i.status === "needs_action"), cart = this.meta.cart;
-    const inCart = open.filter(i => cart[i.uid]).length;
-    this.shadowRoot.getElementById("count").textContent = `🛒 ${open.length} ${open.length === 1 ? "offener Artikel" : "offene Artikel"}${inCart ? ` · ${inCart} im Wagen` : ""}`;
-    if (this.sorting) {
-      list.innerHTML = "<h4>Ladenweg</h4>" + order.map((c, n) => { const i = this.info(c); return `<div class="row item"><span class="name">${n+1}. ${esc(i.icon)} ${esc(i.name)}</span><button data-a="editcat" data-id="${n}" title="Umbenennen / Icon ändern">✎</button>${c === "Sonstiges" ? "" : `<button data-a="delcat" data-id="${n}" title="Kategorie löschen">🗑</button>`}${n ? `<button data-a="up" data-id="${n}">▲</button>` : ""}</div>`; }).join("");
-      const gone = this.allCats().filter(c => this.isDeleted(c));
-      if (gone.length) list.innerHTML += `<h4>Gelöschte Kategorien</h4><div class="chips">${gone.map(c => `<button data-a="restore" data-id="${esc(c)}">↺ ${esc(this.info(c).icon)} ${esc(this.info(c).name)}</button>`).join("")}</div>`;
+
+  _renderHeaderTitle() {
+    if (!this.shadowRoot) return;
+    const titleEl = this.shadowRoot.getElementById("card-title");
+    if (titleEl) titleEl.textContent = this._getDisplayTitle();
+  }
+
+  _render() {
+    if (!this._shellBuilt || this._dragging) return;
+    this._renderHeader();
+    this._renderError();
+    this._renderContent();
+    this._renderCheckout();
+    this._renderHistory();
+    this._renderToast();
+    this._renderModal();
+  }
+
+  _renderHeader() {
+    const root = this.shadowRoot;
+    this._renderHeaderTitle();
+    const open = this._items.filter((i) => i.status === "needs_action");
+    const inCart = open.filter((i) => this._meta.cart[i.uid]).length;
+
+    const pills = root.getElementById("header-pills");
+    const openText = open.length === 1 ? "1 Artikel" : `${open.length} Artikel`;
+    pills.innerHTML =
+      `<span class="pill">${openText}</span>` +
+      (inCart ? `<span class="pill cart">${inCart} im Wagen</span>` : "");
+
+    const track = root.getElementById("progress-track");
+    const fill = root.getElementById("progress-fill");
+    if (open.length > 0 && inCart > 0) {
+      track.hidden = false;
+      fill.style.width = `${Math.round((inCart / open.length) * 100)}%`;
+    } else {
+      track.hidden = true;
+      fill.style.width = "0%";
+    }
+
+    const routeBtn = root.getElementById("route-btn");
+    routeBtn.classList.toggle("active", this._routeMode);
+    root.getElementById("composer").hidden = this._routeMode;
+  }
+
+  _renderError() {
+    const banner = this.shadowRoot.getElementById("error-banner");
+    if (this._error) {
+      banner.hidden = false;
+      banner.textContent = this._error;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  _renderContent() {
+    const container = this.shadowRoot.getElementById("content");
+    if (this._routeMode) {
+      container.innerHTML = this._renderRouteManagerHtml();
+      const catInput = this.shadowRoot.getElementById("cat-name-input");
+      if (catInput) {
+        catInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this._saveCategoryForm();
+          }
+        });
+      }
       return;
     }
-    let html = order.map(c => {
-      const rows = open.filter(i => this.cat(i) === c).sort((a, b) => !!cart[a.uid] - !!cart[b.uid]);
-      const {name, icon, color} = this.info(c);
-      return rows.length ? `<div class="group" style="border-color:${color};background:${color}14"><h4>${esc(icon)} ${esc(name)}</h4>` + rows.map(i => `<div class="row item ${cart[i.uid] ? "in" : ""}"><button data-a="cart" data-id="${esc(i.uid)}">${cart[i.uid] ? "✓" : "○"}</button><span class="name">${esc(i.summary)}</span>${cart[i.uid] ? "" : `<span class="grip" data-uid="${esc(i.uid)}" title="Ziehen zum Sortieren">☰</span>`}<button data-a="edit" data-id="${esc(i.uid)}">✎</button></div>`).join("") + "</div>" : "";
-    }).join("") || "<p>Die Liste ist leer.</p>";
-    if (inCart) html += `<p><button data-a="checkout" style="width:100%">Einkauf abschließen (${inCart})</button></p>`;
-    const done = this.items.filter(i => i.status === "completed").slice(-12).reverse();
-    if (done.length) html += `<h4>Schon mal gekauft</h4><div class="chips">${done.map(i => `<button data-a="again" data-id="${esc(i.uid)}">＋ ${esc(i.summary)}</button>`).join("")}</div>`;
-    list.innerHTML = html;
+
+    if (this._loading && !this._items.length && !this._error) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-sub">Einkaufsliste wird geladen…</div></div>`;
+      return;
+    }
+
+    const open = this._items.filter((i) => i.status === "needs_action");
+    if (!open.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🛒</div>
+          <div class="empty-title">Alles erledigt!</div>
+          <div class="empty-sub">Füge oben einen Artikel hinzu oder wähle aus „Schon mal gekauft“.</div>
+        </div>
+      `;
+      return;
+    }
+
+    const order = this._getOrderedCategories();
+    const cart = this._meta.cart;
+    const tapClass = this._config.tap_row_to_check !== false ? "tap-row" : "";
+
+    const groupsHtml = order
+      .map((catId) => {
+        const rows = open
+          .filter((item) => this._getItemCategory(item.summary) === catId)
+          .sort((a, b) => Number(Boolean(cart[a.uid])) - Number(Boolean(cart[b.uid])));
+        if (!rows.length) return "";
+
+        const info = this._getCategoryInfo(catId);
+        const collapsed = this._collapsed.has(catId);
+        const catInCart = rows.filter((i) => cart[i.uid]).length;
+        const countLabel = catInCart ? `${catInCart}/${rows.length}` : `${rows.length}`;
+
+        const rowsHtml = rows
+          .map((item) => {
+            const inCart = Boolean(cart[item.uid]);
+            const parsed = parseQuantity(item.summary);
+            const note = (item.description || "").trim();
+            const flashClass = this._flashUid === item.uid ? "flash" : "";
+
+            return `
+              <div class="item ${tapClass} ${inCart ? "in-cart" : ""} ${flashClass}" data-uid="${escapeHtml(item.uid)}">
+                <button type="button" class="check-btn" data-action="toggle-cart" data-uid="${escapeHtml(item.uid)}" aria-label="${inCart ? "Aus dem Wagen nehmen" : "In den Wagen legen"}">
+                  <span class="check-circle">${SVG.check}</span>
+                </button>
+                <div class="item-body">
+                  <div class="item-main">
+                    ${parsed.qty ? `<span class="qty-badge">${escapeHtml(parsed.qty)}</span>` : ""}
+                    <span class="item-name">${escapeHtml(parsed.name || item.summary)}</span>
+                  </div>
+                  ${note ? `<div class="item-note">${escapeHtml(note)}</div>` : ""}
+                </div>
+                ${inCart ? "" : `<span class="grip" data-drag-type="item" data-uid="${escapeHtml(item.uid)}" title="Ziehen zum Sortieren">${SVG.drag}</span>`}
+                <button type="button" class="row-btn" data-action="edit-item" data-uid="${escapeHtml(item.uid)}" title="Bearbeiten">${SVG.edit}</button>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="group ${collapsed ? "collapsed" : ""}" style="--cat-color:${escapeHtml(info.color)}">
+            <button type="button" class="group-header" data-action="toggle-group" data-id="${escapeHtml(catId)}">
+              <span class="group-title">${escapeHtml(info.icon)} ${escapeHtml(info.name)}</span>
+              <span class="group-meta">${countLabel} ${SVG.chevron}</span>
+            </button>
+            <div class="group-items">${rowsHtml}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = groupsHtml;
+  }
+
+  _renderRouteManagerHtml() {
+    const order = this._getOrderedCategories();
+    const editingId = this._editingCategoryId;
+    const editingInfo = editingId ? this._getCategoryInfo(editingId) : null;
+    const activeIcon = editingInfo ? editingInfo.icon : "🏷️";
+    const activeColor = this._selectedColor;
+    const canReset = Boolean(
+      editingId && this._isBuiltinCategory(editingId) && this._hasBuiltinEdits(editingId)
+    );
+
+    const confirmHtml = this._pendingDeleteCategory
+      ? `
+        <div class="confirm-bar">
+          <span>Kategorie <strong>${escapeHtml(this._getCategoryInfo(this._pendingDeleteCategory).name)}</strong> löschen? Artikel werden neu zugeordnet.</span>
+          <div class="confirm-actions">
+            <button type="button" class="danger-btn" data-action="confirm-delete-cat">Löschen</button>
+            <button type="button" class="small-btn" data-action="cancel-delete-cat">Abbrechen</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    const formHtml = `
+      <div class="manager-panel" id="cat-manager-form">
+        <h4>${editingId ? "Kategorie bearbeiten" : "Neue Kategorie"}</h4>
+        <div class="form-row">
+          <input id="cat-icon-input" class="field-input icon-input" value="${escapeHtml(editingInfo ? editingInfo.icon : "")}" placeholder="🏷️" maxlength="8" aria-label="Icon">
+          <input id="cat-name-input" class="field-input" value="${escapeHtml(editingInfo ? editingInfo.name : "")}" placeholder="Kategoriename" maxlength="40" aria-label="Name">
+          <button type="button" class="primary-small-btn" data-action="save-cat" title="Speichern">${SVG.check}</button>
+          ${editingId ? `<button type="button" class="small-btn" data-action="cancel-cat" title="Abbrechen">${SVG.close}</button>` : ""}
+        </div>
+        <div class="field-error" id="cat-form-error" hidden></div>
+        <div class="color-grid">
+          ${COLOR_PALETTE.map(
+            (hex) =>
+              `<button type="button" class="color-swatch ${hex.toLowerCase() === activeColor.toLowerCase() ? "active" : ""}" style="background:${hex}" data-action="pick-color" data-color="${hex}" aria-label="Farbe ${hex}"></button>`
+          ).join("")}
+        </div>
+        <div class="icon-grid">
+          ${ICON_CHOICES.map(
+            (emoji) =>
+              `<button type="button" class="icon-choice ${emoji === activeIcon ? "active" : ""}" data-action="pick-icon" data-icon="${emoji}">${emoji}</button>`
+          ).join("")}
+        </div>
+        ${canReset ? `<div style="margin-top:8px"><button type="button" class="link-btn" data-action="reset-cat">Auf Standard zurücksetzen</button></div>` : ""}
+      </div>
+    `;
+
+    const routeRowsHtml = order
+      .map((catId, index) => {
+        const info = this._getCategoryInfo(catId);
+        const isFallback = catId === FALLBACK_CATEGORY;
+        return `
+          <div class="route-row" data-cat-id="${escapeHtml(catId)}" style="--cat-color:${escapeHtml(info.color)}">
+            <span class="grip" data-drag-type="category" data-cat-id="${escapeHtml(catId)}" title="Ziehen zum Sortieren">${SVG.drag}</span>
+            <span class="route-index">${index + 1}.</span>
+            <span class="route-name">${escapeHtml(info.icon)} ${escapeHtml(info.name)}</span>
+            <button type="button" class="row-btn" data-action="move-cat-up" data-id="${escapeHtml(catId)}" ${index === 0 ? "disabled style='opacity:.25'" : ""} title="Nach oben">${SVG.up}</button>
+            <button type="button" class="row-btn" data-action="move-cat-down" data-id="${escapeHtml(catId)}" ${index === order.length - 1 ? "disabled style='opacity:.25'" : ""} title="Nach unten">${SVG.down}</button>
+            <button type="button" class="row-btn" data-action="edit-cat" data-id="${escapeHtml(catId)}" title="Bearbeiten">${SVG.edit}</button>
+            ${isFallback ? "" : `<button type="button" class="row-btn danger" data-action="ask-delete-cat" data-id="${escapeHtml(catId)}" title="Löschen">${SVG.trash}</button>`}
+          </div>
+        `;
+      })
+      .join("");
+
+    const hiddenCats = this._getAllCategoryIds().filter((id) => this._isCategoryHidden(id));
+    const hiddenHtml = hiddenCats.length
+      ? `
+        <div class="section-header"><h4 class="section-title">Gelöschte Kategorien</h4></div>
+        <div class="chips">
+          ${hiddenCats
+            .map((id) => {
+              const info = this._getCategoryInfo(id);
+              return `<button type="button" class="chip" data-action="restore-cat" data-id="${escapeHtml(id)}">↺ ${escapeHtml(info.icon)} ${escapeHtml(info.name)}</button>`;
+            })
+            .join("")}
+        </div>
+      `
+      : "";
+
+    return `
+      ${formHtml}
+      ${confirmHtml}
+      <div class="section-header">
+        <h4 class="section-title">Ladenweg (ziehen oder Pfeile nutzen)</h4>
+      </div>
+      <div class="route-list">${routeRowsHtml}</div>
+      ${hiddenHtml}
+    `;
+  }
+
+  _renderCheckout() {
+    const area = this.shadowRoot.getElementById("checkout-area");
+    if (this._routeMode) {
+      area.innerHTML = "";
+      return;
+    }
+    const inCartCount = this._items.filter(
+      (i) => i.status === "needs_action" && this._meta.cart[i.uid]
+    ).length;
+
+    if (!inCartCount) {
+      area.innerHTML = "";
+      return;
+    }
+
+    area.innerHTML = `
+      <div class="checkout-bar">
+        <button type="button" class="checkout-btn" data-action="checkout">
+          ${SVG.cart} Einkauf abschließen (${inCartCount})
+        </button>
+        <button type="button" class="secondary-btn" data-action="clear-cart" title="Alle Markierungen im Wagen entfernen">
+          Leeren
+        </button>
+      </div>
+    `;
+  }
+
+  _renderHistory() {
+    const area = this.shadowRoot.getElementById("history-area");
+    if (this._routeMode || this._config.show_history === false) {
+      area.innerHTML = "";
+      return;
+    }
+
+    const openKeys = new Set(
+      this._items
+        .filter((i) => i.status === "needs_action")
+        .map((i) => normalizeKey(i.summary))
+    );
+    const seen = new Set();
+    const recent = [];
+    for (let idx = this._items.length - 1; idx >= 0; idx -= 1) {
+      const item = this._items[idx];
+      if (item.status !== "completed") continue;
+      const k = normalizeKey(item.summary);
+      if (!k || seen.has(k) || openKeys.has(k)) continue;
+      seen.add(k);
+      recent.push(item);
+    }
+
+    if (!recent.length) {
+      area.innerHTML = "";
+      return;
+    }
+
+    const limit = this._showAllHistory ? recent.length : 10;
+    const shown = recent.slice(0, limit);
+    const hasMore = recent.length > 10;
+
+    area.innerHTML = `
+      <div class="section-header">
+        <h4 class="section-title">Schon mal gekauft</h4>
+        ${hasMore ? `<button type="button" class="link-btn" data-action="toggle-history">${this._showAllHistory ? "Weniger" : `Alle (${recent.length})`}</button>` : ""}
+      </div>
+      <div class="chips">
+        ${shown
+          .map(
+            (item) =>
+              `<button type="button" class="chip" data-action="add-again" data-summary="${escapeHtml(item.summary)}">＋ ${escapeHtml(item.summary)}</button>`
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  _renderToast() {
+    const area = this.shadowRoot?.getElementById("toast-area");
+    if (!area) return;
+    if (!this._toast) {
+      area.innerHTML = "";
+      return;
+    }
+    area.innerHTML = `
+      <div class="toast" role="status">
+        <span>${escapeHtml(this._toast.message)}</span>
+        ${this._toast.actionLabel ? `<button type="button" class="toast-action" data-action="toast-action">${SVG.undo} ${escapeHtml(this._toast.actionLabel)}</button>` : ""}
+      </div>
+    `;
+  }
+
+  _renderModal() {
+    const area = this.shadowRoot?.getElementById("modal-area");
+    if (!area) return;
+    const item = this._editingItem;
+    if (!item) {
+      area.innerHTML = "";
+      return;
+    }
+
+    const currentCat = this._getItemCategory(item.summary);
+    const itemKey = normalizeKey(item.summary);
+    const isLearned = Boolean(this._meta.learned?.[itemKey]);
+    const ordered = this._getOrderedCategories();
+
+    area.innerHTML = `
+      <div class="modal-backdrop" data-action="modal-backdrop">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="Artikel bearbeiten">
+          <div class="modal-head">
+            <h3>Artikel bearbeiten</h3>
+            <button type="button" class="row-btn" data-action="modal-close" aria-label="Schließen">${SVG.close}</button>
+          </div>
+          <div class="modal-field">
+            <label for="modal-item-name">Artikel (mit optionaler Menge)</label>
+            <input id="modal-item-name" class="field-input" value="${escapeHtml(item.summary)}">
+          </div>
+          <div class="modal-field">
+            <label for="modal-item-note">Notiz (optional)</label>
+            <input id="modal-item-note" class="field-input" value="${escapeHtml(item.description || "")}" placeholder="z. B. Bio, 3,5 % oder Marke">
+          </div>
+          <div class="modal-field">
+            <label for="modal-item-cat">Kategorie</label>
+            <select id="modal-item-cat" class="field-select">
+              ${ordered
+                .map((catId) => {
+                  const info = this._getCategoryInfo(catId);
+                  return `<option value="${escapeHtml(catId)}" ${catId === currentCat ? "selected" : ""}>${escapeHtml(info.icon)} ${escapeHtml(info.name)}</option>`;
+                })
+                .join("")}
+            </select>
+            ${isLearned ? `<button type="button" class="link-btn" id="modal-reset-learned" data-action="modal-reset-learned" style="align-self:flex-start">Automatische Kategorie wiederherstellen</button>` : ""}
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="danger-btn" data-action="modal-delete">${SVG.trash} Löschen</button>
+            <div class="modal-footer-right">
+              <button type="button" class="small-btn" data-action="modal-close">Abbrechen</button>
+              <button type="button" class="primary-small-btn" data-action="modal-save">${SVG.check} Speichern</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const submitOnEnter = (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        this._saveEditModal();
+      }
+    };
+    this.shadowRoot.getElementById("modal-item-name")?.addEventListener("keydown", submitOnEnter);
+    this.shadowRoot.getElementById("modal-item-note")?.addEventListener("keydown", submitOnEnter);
   }
 }
-customElements.define("cartsmart-card", CartSmartCard);
-(window.customCards = window.customCards || []).push({type:"cartsmart-card", name:"HA CartSmart"});
+
+class CartSmartCardEditor extends BaseHTMLElement {
+  constructor() {
+    super();
+    this._hass = null;
+    this._config = {};
+    this._renderedTodosKey = null;
+  }
+
+  setConfig(config) {
+    this._config = {
+      entity: "",
+      title: "",
+      show_header: true,
+      show_history: true,
+      tap_row_to_check: true,
+      compact: false,
+      ...(config || {}),
+    };
+    this._renderEditor(true);
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._renderEditor(false);
+  }
+
+  _emitConfig(patch) {
+    this._config = { ...this._config, ...patch };
+    const clean = { ...this._config };
+    if (!clean.title) delete clean.title;
+    if (!clean.entity) delete clean.entity;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: clean },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  _renderEditor(force) {
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+    }
+    const todos = Object.keys(this._hass?.states || {})
+      .filter((id) => id.startsWith("todo."))
+      .sort();
+    const todosKey = todos.join("|");
+    if (!force && this._renderedTodosKey === todosKey) {
+      return;
+    }
+    this._renderedTodosKey = todosKey;
+    const currentEntity = this._config.entity || "";
+
+    const activeId = this.shadowRoot.activeElement?.id;
+    this.shadowRoot.innerHTML = `
+      <style>
+        .editor { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; font-family: inherit; color: var(--primary-text-color); }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: 0.85rem; font-weight: 600; color: var(--secondary-text-color); }
+        input[type="text"], select {
+          font: inherit;
+          padding: 9px 10px;
+          border-radius: 8px;
+          border: 1px solid var(--divider-color, rgba(127,127,127,.3));
+          background: var(--card-background-color, transparent);
+          color: var(--primary-text-color);
+        }
+        .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; cursor: pointer; }
+        .toggle input { width: 18px; height: 18px; accent-color: #2d8659; }
+      </style>
+      <div class="editor">
+        <div class="field">
+          <label for="ed-entity">To-do-Liste</label>
+          <select id="ed-entity">
+            <option value="">Standard der Integration verwenden</option>
+            ${todos
+              .map((id) => {
+                const name = this._hass?.states?.[id]?.attributes?.friendly_name;
+                const label = name ? `${name} (${id})` : id;
+                return `<option value="${escapeHtml(id)}" ${id === currentEntity ? "selected" : ""}>${escapeHtml(label)}</option>`;
+              })
+              .join("")}
+            ${currentEntity && !todos.includes(currentEntity) ? `<option value="${escapeHtml(currentEntity)}" selected>${escapeHtml(currentEntity)}</option>` : ""}
+          </select>
+        </div>
+        <div class="field">
+          <label for="ed-title">Kartentitel (optional)</label>
+          <input id="ed-title" type="text" value="${escapeHtml(this._config.title || "")}" placeholder="Name der To-do-Liste">
+        </div>
+        <label class="toggle">
+          <span>Kopfzeile & Fortschrittsbalken anzeigen</span>
+          <input id="ed-header" type="checkbox" ${this._config.show_header !== false ? "checked" : ""}>
+        </label>
+        <label class="toggle">
+          <span>„Schon mal gekauft“ anzeigen</span>
+          <input id="ed-history" type="checkbox" ${this._config.show_history !== false ? "checked" : ""}>
+        </label>
+        <label class="toggle">
+          <span>Ganze Zeile antippen zum Abhaken</span>
+          <input id="ed-tap" type="checkbox" ${this._config.tap_row_to_check !== false ? "checked" : ""}>
+        </label>
+        <label class="toggle">
+          <span>Kompakte Ansicht</span>
+          <input id="ed-compact" type="checkbox" ${this._config.compact ? "checked" : ""}>
+        </label>
+      </div>
+    `;
+
+    const r = this.shadowRoot;
+    r.getElementById("ed-entity")?.addEventListener("change", (e) =>
+      this._emitConfig({ entity: e.target.value })
+    );
+    r.getElementById("ed-title")?.addEventListener("change", (e) =>
+      this._emitConfig({ title: e.target.value.trim() })
+    );
+    r.getElementById("ed-header")?.addEventListener("change", (e) =>
+      this._emitConfig({ show_header: e.target.checked })
+    );
+    r.getElementById("ed-history")?.addEventListener("change", (e) =>
+      this._emitConfig({ show_history: e.target.checked })
+    );
+    r.getElementById("ed-tap")?.addEventListener("change", (e) =>
+      this._emitConfig({ tap_row_to_check: e.target.checked })
+    );
+    r.getElementById("ed-compact")?.addEventListener("change", (e) =>
+      this._emitConfig({ compact: e.target.checked })
+    );
+    if (activeId) {
+      r.getElementById(activeId)?.focus();
+    }
+  }
+}
+
+if (typeof customElements !== "undefined") {
+  if (!customElements.get("cartsmart-card")) {
+    customElements.define("cartsmart-card", CartSmartCard);
+  }
+  if (!customElements.get("cartsmart-card-editor")) {
+    customElements.define("cartsmart-card-editor", CartSmartCardEditor);
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((c) => c.type === "cartsmart-card")) {
+    window.customCards.push({
+      type: "cartsmart-card",
+      name: "HA CartSmart",
+      description: "Smarte Einkaufsliste mit automatischen Kategorien, Ladenweg und Einkaufswagen.",
+      preview: true,
+    });
+  }
+}
+
+export {
+  DEFAULT_CATEGORIES,
+  COLOR_PALETTE,
+  ICON_CHOICES,
+  parseQuantity,
+  normalizeKey,
+  guessCategory,
+  CartSmartCard,
+  CartSmartCardEditor,
+};
