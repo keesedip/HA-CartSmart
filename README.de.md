@@ -4,25 +4,25 @@
 
 **Smart Shopping Lists for Home Assistant**
 
-Eine bessere Einkaufsliste für Home Assistant. Basis bleibt eine normale To-do-Liste, Sprachsteuerung und Automationen funktionieren also weiter.
+Eine bessere Einkaufsliste für Home Assistant auf Basis einer normalen `todo`-Liste — Sprachsteuerung, Companion App und Automationen funktionieren also nahtlos weiter.
 
 *[English version](README.md)*
 
 ## Funktionen
-- Automatische Kategorien mit Icons und Farben (lokal, ohne Cloud oder KI)
-- Manuelle Zuordnung, die sich die Liste merkt
-- Kategorien anlegen, umbenennen, löschen, mit wählbarem Icon
-- Anzahl der offenen Artikel
-- Kategorien in der Reihenfolge deines Ladenwegs
-- Artikel innerhalb einer Kategorie per Drag & Drop sortieren
-- "Im Wagen" markieren und Einkauf abschließen
-- "Schon mal gekauft" zum schnellen Wiederhinzufügen
-- Ereignis und Vorlage für Push-Nachrichten bei neuen Artikeln
+- **Automatische lokale Kategorisierung** mit Icons, Farben und umfangreicher deutscher Wortliste (ohne Cloud oder KI)
+- **Live-Kategorievorschau & Autovervollständigung** beim Tippen — Kategorie bei Bedarf direkt vor dem Hinzufügen wählen
+- **Mengen-Badges & Artikelnotizen** (gespeichert in den Standardfeldern `summary` und `description` der To-do-Liste)
+- **Lernfähige Zuordnung**, die sich jederzeit wieder auf automatische Erkennung zurücksetzen lässt
+- **Komplette Kategorieverwaltung** — Kategorien anlegen, umbenennen, Icon & Farbe wählen, löschen, wiederherstellen oder auf Standard zurücksetzen
+- **Ladenweg per Drag & Drop** (oder ▲/▼) ordnen sowie Artikel innerhalb einer Kategorie per Drag & Drop sortieren
+- **Einkaufswagen-Modus** mit Fortschrittsbalken, einklappbaren Kategorien, „Leeren“-Taste und **Einkauf abschließen mit Rückgängig-Toast**
+- **Visueller Karten-Editor** im Home-Assistant-Dashboard + Unterstützung für das Sections-Layout (`getGridOptions`)
+- **Home-Assistant-Dienste** (`cartsmart.checkout`, `cartsmart.clear_cart`), Ereignis `cartsmart_item_added` und Push-Blueprint (optional ohne Benachrichtigung an den Absender)
 
 ## Inhalt
 - [Installation](#installation)
 - [Bedienung](#bedienung)
-- [Benachrichtigungen](#benachrichtigungen)
+- [Benachrichtigungen & Dienste](#benachrichtigungen--dienste)
 - [Technik und Entwicklung](#technik-und-entwicklung)
 - [Lizenz](#lizenz)
 
@@ -42,110 +42,97 @@ Eine bessere Einkaufsliste für Home Assistant. Basis bleibt eine normale To-do-
 
 ### Einrichten
 1. **Einstellungen → Geräte & Dienste → Integration hinzufügen → HA CartSmart**
-2. **Neue Liste anlegen** (über Local To-do, Vorschlag `Einkaufsliste`) oder **Vorhandene Liste verwenden**. Gibt es die Liste schon, wird nichts doppelt angelegt. Später über **Konfigurieren** änderbar
-3. Browser neu laden, dann die Karte hinzufügen:
+2. **Neue Liste anlegen** (über Local To-do, Vorschlag `Einkaufsliste`) oder **Vorhandene Liste verwenden**. Später über **Konfigurieren** änderbar
+3. Browser neu laden und die Karte **HA CartSmart** bequem über den visuellen Karten-Editor hinzufügen (keine Dashboard-Ressource nötig), oder per YAML:
 
 ```yaml
 type: custom:cartsmart-card
 entity: todo.einkaufsliste
 ```
 
-Die Karte wird von der Integration geladen. Eine Dashboard-Ressource ist nicht nötig.
+Wird `entity` weggelassen, nutzt die Karte automatisch die in der Integration gewählte Liste.
+
+#### Karten-Optionen
+| Option | Standard | Beschreibung |
+|---|---|---|
+| `entity` | Liste der Integration | To-do-Entität (`todo.*`) |
+| `title` | Name der Liste | Eigener Kartentitel |
+| `show_header` | `true` | Kopfzeile, Artikelzähler und Fortschrittsbalken anzeigen |
+| `show_history` | `true` | Bereich „Schon mal gekauft“ anzeigen |
+| `tap_row_to_check` | `true` | Ganze Zeile antippen legt Artikel in den Wagen |
+| `compact` | `false` | Kompakte Zeilenhöhe |
 
 ### Aktualisieren
-Neue Version laden, Home Assistant neu starten, Browser neu laden. In der Companion-App bei Bedarf den Frontend-Cache zurücksetzen.
-
-### Probleme
-| Problem | Lösung |
-|---|---|
-| "Custom element doesn't exist" | Integration hinzugefügt? Browser-Cache leeren |
-| Keine Benachrichtigung | Nach dem Update neu gestartet? Richtige Liste in der Integration gewählt? |
-| Falsche Kategorie | Über ✎ zuordnen, wird gemerkt |
+Neue Version laden, Home Assistant neu starten, Browser neu laden. In der Companion App bei Bedarf den Frontend-Cache zurücksetzen. Vorhandene Daten aus `.storage/cartsmart` bleiben vollständig erhalten.
 
 ## Bedienung
 
 | Aktion | So geht's |
 |---|---|
-| Artikel hinzufügen | Eingeben (z. B. `2 l Milch`), Enter oder ＋ |
-| In den Wagen legen | ○ antippen |
-| Einkauf abschließen | Taste unter der Liste, erledigt alle Artikel im Wagen |
-| Bearbeiten, Kategorie ändern, löschen | ✎ antippen, Feld erscheint oben |
-| Innerhalb einer Kategorie sortieren | Am Griff ☰ ziehen |
-| Ladenweg ändern | ⇅ antippen, Kategorien mit ▲ verschieben |
-| Eigene Kategorie anlegen | ⇅ antippen, Icon auswählen (oder Emoji eingeben), Name eingeben, ✓. Artikel dann über ✎ zuordnen |
-| Kategorie umbenennen / Icon ändern | ⇅ antippen, ✎ neben der Kategorie |
-| Kategorie löschen / wiederherstellen | ⇅ antippen, 🗑 bzw. ↺ (alle außer „Sonstiges“ lassen sich löschen) |
-| Wieder auf die Liste setzen | Unter "Schon mal gekauft" antippen |
+| Artikel hinzufügen | Eingeben (z. B. `2 l Milch`), Vorschlag oder Kategorievorschau antippen, Enter oder `+` |
+| In den Wagen legen | Zeile oder Kreis antippen |
+| Einkauf abschließen | **Einkauf abschließen** antippen (mit 6-Sekunden-„Rückgängig“-Toast) oder **Leeren** |
+| Bearbeiten, Notiz, Kategorie, löschen | Stift-Symbol antippen — öffnet das Bearbeitungs-Modal |
+| Innerhalb einer Kategorie sortieren | Am Griff `⋮⋮` ziehen |
+| Ladenweg & Kategorien verwalten | Listen-Symbol oben rechts antippen: per Drag & Drop oder ▲/▼ sortieren, Farbe/Icon/Name bearbeiten, löschen oder wiederherstellen |
+| Kategorie einklappen | Kategoriekopf antippen |
+| Wieder auf die Liste setzen | Unter **Schon mal gekauft** antippen |
 
 ### Kategorieerkennung
-1. Deine eigene Zuordnung hat immer Vorrang.
-2. "TK" am Anfang oder "tiefkühl" im Namen ergibt TK-Waren.
-3. Sonst zählt die Wortliste: ganzes Wort vor Wortende vor Wortbestandteil.
-4. Ohne Treffer: Sonstiges.
+1. Deine eigene Zuordnung hat immer Vorrang (lässt sich im Bearbeitungs-Modal auch wieder zurücksetzen).
+2. „TK“ am Anfang oder „tiefkühl“ im Namen ergibt **TK-Waren**.
+3. Sonst zählt die Wortliste: ganzes Wort vor Wortende vor Wortbestandteil (bei Gleichstand gewinnt der längere Treffer).
+4. Ohne Treffer: **Sonstiges**.
 
-Gleiche Artikel mit anderer Menge gelten als derselbe Artikel. Die neue Angabe ersetzt die alte.
+Gleiche Artikel mit anderer Menge (voran- oder nachgestellt, z. B. `2 l Milch` oder `Milch 2x`) werden als derselbe Artikel erkannt.
 
-Zuordnungen, Ladenweg und "im Wagen" gelten für alle Benutzer und Geräte.
-
-## Benachrichtigungen
+## Benachrichtigungen & Dienste
 
 ### Vorlage (Blueprint)
 [![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fkeesedip%2FHA-CartSmart%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fcartsmart%2Fbenachrichtigung.yaml)
 
-HACS installiert Blueprints nicht mit. Deshalb über die Schaltfläche oben oder **Einstellungen → Automationen → Blueprints → Blueprint importieren** mit dieser Adresse:
+HACS installiert Blueprints nicht mit. Über die Schaltfläche oben oder **Einstellungen → Automationen → Blueprints → Blueprint importieren** einbinden:
 
 `https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml`
 
-Danach eine Automation aus dem Blueprint erstellen, Liste und Handys wählen.
+Optional lässt sich **Absender nicht benachrichtigen** aktivieren (Standard: an), sodass das eigene Handy beim Hinzufügen nicht mitklingelt.
 
-Die Vorlage bildet den Dienstnamen aus dem Gerätenamen (`notify.mobile_app_<gerätename>`). Wurde ein Handy nach der Einrichtung umbenannt, kann der Name abweichen. Prüfe ihn dann unter **Entwicklerwerkzeuge → Aktionen**.
-
-### Eigene Automationen
-Ereignis `cartsmart_item_added`:
+### Ereignis `cartsmart_item_added`
+Wird ausgelöst, sobald neue Artikel hinzugefügt oder erledigte Artikel wieder aktiviert werden.
 
 | Feld | Inhalt |
 |---|---|
-| `entity_id` | überwachte Liste |
-| `item` | neue Artikel, durch Komma getrennt |
+| `entity_id` | Überwachte Liste |
+| `item` | Neue Artikel, durch Komma getrennt |
+| `items` | Liste der einzelnen neuen Artikelnamen |
 | `open` | Anzahl offener Artikel |
 
-Es wird auch ausgelöst, wenn ein erledigter Artikel wieder auf die Liste kommt.
-
-```yaml
-triggers:
-  - trigger: event
-    event_type: cartsmart_item_added
-actions:
-  - action: persistent_notification.create
-    data:
-      message: "Neu: {{ trigger.event.data.item }}"
-```
+### Dienste
+- `cartsmart.checkout` — markiert alle Artikel im Wagen als erledigt (optional `entity_id`, Standard: konfigurierte Liste)
+- `cartsmart.clear_cart` — entfernt die „Im Wagen“-Markierung ohne Artikel abzuhaken (optional `entity_id`)
 
 ## Technik und Entwicklung
 
 | Datei | Aufgabe |
 |---|---|
-| `__init__.py` | Speicher, WebSocket-Befehle, Ereignis, Laden der Karte |
+| `const.py` | Gemeinsame Konstanten |
+| `store.py` | Validierter Metadatenspeicher (`.storage/cartsmart`) |
+| `__init__.py` | Setup, Listenüberwachung, WebSocket-API, Dienste |
 | `config_flow.py` | Einrichtung und Optionen |
-| `frontend/card.js` | Karte und Kategorieerkennung |
+| `services.yaml` | Dienst-Definitionen |
+| `frontend/card.js` | Lovelace-Karte, visueller Karten-Editor und Kategorieerkennung |
 
-### Daten
-Artikel liegen in der To-do-Liste. Zusatzdaten (im Wagen, gelernte Kategorien, Ladenweg) liegen in `.storage/cartsmart`.
-
-### WebSocket
+### WebSocket-Befehle
 - `cartsmart/subscribe`
-- `cartsmart/update` mit `cart`, `learned`, `order`, `add_category`, `edit_category`, `remove_category`, `restore_category`
+- `cartsmart/update` (`cart`, `clear_cart`, `learned`, `order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`)
+- `cartsmart/checkout` & `cartsmart/undo_checkout`
 
-### Wörter ergänzen
-In `card.js` unter `CATS` eintragen. `=` vor einem Wort bedeutet: nur als ganzes Wort. Test: `node tests/guess.test.js`
-
-### Bekannte Grenzen
-- Nur deutsche Oberfläche und Wortliste
-- Eine überwachte Liste für das Ereignis; die Zusatzdaten sind für alle Karten gemeinsam
-- Mengen werden nicht addiert
-
-### Neue Version
-Version in `manifest.json` erhöhen, `CHANGELOG.md` ergänzen, GitHub-Release anlegen.
+### Tests ausführen
+```bash
+node tests/guess.test.js
+node tests/card.test.js
+python3 -m unittest discover -s tests -p "test_*.py" -v
+```
 
 ## Lizenz
 MIT, siehe [LICENSE](LICENSE)

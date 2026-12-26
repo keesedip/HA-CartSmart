@@ -1,6 +1,9 @@
 blueprint:
   name: HA CartSmart - neue Artikel melden
-  description: Sendet eine Push-Nachricht an die ausgewählten Handys, sobald ein Artikel neu auf der Liste steht.
+  description: >-
+    Sendet eine Push-Nachricht an die ausgewählten Handys, sobald ein Artikel
+    neu auf der Einkaufsliste steht. Optional wird die Person, die den Artikel
+    hinzugefügt hat, nicht benachrichtigt.
   domain: automation
   source_url: https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml
   input:
@@ -18,17 +21,25 @@ blueprint:
         device:
           integration: mobile_app
           multiple: true
+    absender_ausschliessen:
+      name: Absender nicht benachrichtigen
+      description: >-
+        Überspringt Geräte der Person, die den Artikel hinzugefügt hat
+        (über die zugeordneten Device-Tracker der Person).
+      default: true
+      selector:
+        boolean: {}
     titel:
       name: Titel
       default: "🛒 Einkaufsliste"
       selector:
-        text:
+        text: {}
     klickziel:
       name: Ziel beim Antippen
       description: Dashboard-Pfad, z. B. /lovelace/einkauf
       default: /todo?entity_id=todo.einkaufsliste
       selector:
-        text:
+        text: {}
 
 mode: queued
 max: 20
@@ -41,24 +52,39 @@ triggers:
 
 variables:
   geraete: !input geraete
+  absender_ausschliessen: !input absender_ausschliessen
 
 actions:
   - variables:
-      benutzer: >-
+      sender_person: >-
         {% set uid = trigger.event.context.user_id %}
-        {% set treffer = states.person | selectattr('attributes.user_id', 'defined')
+        {% set treffer = states.person
+           | selectattr('attributes.user_id', 'defined')
            | selectattr('attributes.user_id', 'eq', uid) | list %}
-        {{ treffer[0].name if uid and treffer else 'Jemand' }}
+        {{ treffer[0].entity_id if uid and treffer else '' }}
+      benutzer: >-
+        {{ state_attr(sender_person, 'friendly_name') if sender_person else 'Jemand' }}
+      absender_geraete: >-
+        {% if sender_person %}
+          {{ state_attr(sender_person, 'device_trackers') | default([]) | map('device_id') | reject('none') | list }}
+        {% else %}
+          []
+        {% endif %}
+      anzahl_offen: "{{ trigger.event.data.open | int(0) }}"
   - repeat:
       for_each: "{{ geraete }}"
       sequence:
-        - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-          continue_on_error: true
-          data:
-            title: !input titel
-            message: >-
-              {{ benutzer }} hat hinzugefügt: {{ trigger.event.data.item }}
-              ({{ trigger.event.data.open }} offene Artikel)
-            data:
-              url: !input klickziel
-              clickAction: !input klickziel
+        - if:
+            - condition: template
+              value_template: "{{ not absender_ausschliessen or (repeat.item not in absender_geraete) }}"
+          then:
+            - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+              continue_on_error: true
+              data:
+                title: !input titel
+                message: >-
+                  {{ benutzer }} hat hinzugefügt: {{ trigger.event.data.item }}
+                  ({{ anzahl_offen }} {{ 'offener Artikel' if anzahl_offen | int == 1 else 'offene Artikel' }})
+                data:
+                  url: !input klickziel
+                  clickAction: !input klickziel

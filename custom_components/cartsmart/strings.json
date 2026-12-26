@@ -23,7 +23,11 @@
       }
     },
     "error": {
-      "create_failed": "The list could not be created."
+      "create_failed": "The list could not be created.",
+      "invalid_name": "Please enter a valid list name."
+    },
+    "abort": {
+      "already_configured": "HA CartSmart is already configured."
     }
   },
   "options": {
@@ -32,6 +36,28 @@
         "title": "HA CartSmart",
         "data": {
           "entity_id": "To-do list"
+        }
+      }
+    }
+  },
+  "services": {
+    "checkout": {
+      "name": "Complete shopping trip",
+      "description": "Marks all items currently in the cart as completed on the to-do list.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do list",
+          "description": "Optional to-do list entity. Defaults to the configured CartSmart list."
+        }
+      }
+    },
+    "clear_cart": {
+      "name": "Clear cart",
+      "description": "Removes the 'in cart' mark from items without completing them.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do list",
+          "description": "Optional to-do list entity. If omitted, clears cart marks across all lists."
         }
       }
     }

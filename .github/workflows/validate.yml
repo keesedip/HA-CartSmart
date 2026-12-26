@@ -10,5 +10,9 @@ jobs:
         with:
           category: integration
           ignore: brands
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: node tests/guess.test.js
       - run: node tests/card.test.js
+      - run: python3 -m unittest discover -s tests -p "test_*.py" -v

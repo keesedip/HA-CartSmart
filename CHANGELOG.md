@@ -1,5 +1,23 @@
 # Änderungen
 
+## 2.0.0
+### Oberfläche & Bedienung
+- Komplett überarbeitete Lovelace-Karte mit Fortschrittsbalken, einklappbaren Kategorien, Mengen-Badges (z. B. `2 l`, `500g`), Notizen (`description`) und Touch-optimierten Zeilen
+- Visueller Karten-Editor (`cartsmart-card-editor`) für Liste, Titel, Kopfzeile, Verlauf, Zeilen-Antippen und Kompaktansicht sowie Unterstützung für Home Assistant Sections (`getGridOptions`)
+- Live-Kategorievorschau beim Tippen (inkl. Vorab-Auswahl) und Autovervollständigung aus „Schon mal gekauft“
+- Einkauf abschließen mit 6-Sekunden-„Rückgängig“-Toast und „Wagen leeren“-Schaltfläche
+- Artikel-Bearbeitung als sauberes Modal (inkl. Notiz und „Automatische Kategorie wiederherstellen“) — keine Browser-`alert()`/`confirm()`-Dialoge mehr
+- Ladenweg-Verwaltung mit Drag & Drop sowie ▲/▼-Schaltflächen, Farbauswahl für eigene & Standardkategorien und Zurücksetzen bearbeiteter Standardkategorien
+- Deutlich erweiterte und bereinigte deutsche Wortliste (u. a. Fisch, Kräuter, Backzutaten, Drogerie & Haushalt) sowie verbesserte Mengenerkennung (auch nachgestellte Mengen wie `Sahne 2x`)
+
+### Integration & Automationen
+- Sauber gekapselter `CartSmartStore` (`store.py`, `const.py`) mit Daten-Normalisierung, Farbspeicherung, Verlern-Funktion und 100 % Abwärtskompatibilität zu `.storage/cartsmart`
+- Neue WebSocket-Befehle `cartsmart/checkout` und `cartsmart/undo_checkout` sowie `default_entity` in `cartsmart/subscribe`
+- Neue Home-Assistant-Dienste `cartsmart.checkout` und `cartsmart.clear_cart` (z. B. für Geofencing-Automationen)
+- Stabilere Listenüberwachung ohne `async_block_till_done()` im Config Flow, mit Fehlerbehandlung und `items`-Liste im Ereignis `cartsmart_item_added`
+- Blueprint-Update: Absender optional von Push-Benachrichtigungen ausschließen + korrekter Singular/Plural
+- Erweiterte Frontend- & Python-Backend-Tests in CI
+
 ## 1.2.1
 - Fehler behoben: Die Karte war seit 1.2.0 unsichtbar
 
