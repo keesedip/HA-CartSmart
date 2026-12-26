@@ -2746,7 +2746,9 @@ class CartSmartCardEditor extends BaseHTMLElement {
           color: var(--primary-text-color);
         }
         .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; cursor: pointer; }
-        .toggle input { width: 18px; height: 18px; accent-color: #2d8659; }
+        .toggle-text { display: flex; flex-direction: column; gap: 2px; }
+        .hint { font-size: 0.76rem; color: var(--secondary-text-color); line-height: 1.3; }
+        .toggle input { width: 18px; height: 18px; accent-color: #2d8659; flex-shrink: 0; }
       </style>
       <div class="editor">
         <div class="field">
@@ -2762,25 +2764,38 @@ class CartSmartCardEditor extends BaseHTMLElement {
               .join("")}
             ${currentEntity && !todos.includes(currentEntity) ? `<option value="${escapeHtml(currentEntity)}" selected>${escapeHtml(currentEntity)}</option>` : ""}
           </select>
+          <span class="hint">Ohne Auswahl nutzt die Karte automatisch die in der Integration konfigurierte Liste.</span>
         </div>
         <div class="field">
           <label for="ed-title">Kartentitel (optional)</label>
           <input id="ed-title" type="text" value="${escapeHtml(this._config.title || "")}" placeholder="Name der To-do-Liste">
         </div>
         <label class="toggle">
-          <span>Kopfzeile & Fortschrittsbalken anzeigen</span>
+          <span class="toggle-text">
+            <span>Kopfzeile &amp; Fortschrittsbalken anzeigen</span>
+            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler und Ladenweg-Taste.</span>
+          </span>
           <input id="ed-header" type="checkbox" ${this._config.show_header !== false ? "checked" : ""}>
         </label>
         <label class="toggle">
-          <span>„Schon mal gekauft“ anzeigen</span>
+          <span class="toggle-text">
+            <span>„Schon mal gekauft“ anzeigen</span>
+            <span class="hint">Schnellauswahl zuletzt erledigter Artikel unter der Liste.</span>
+          </span>
           <input id="ed-history" type="checkbox" ${this._config.show_history !== false ? "checked" : ""}>
         </label>
         <label class="toggle">
-          <span>Ganze Zeile antippen zum Abhaken</span>
+          <span class="toggle-text">
+            <span>Ganze Zeile antippen zum Abhaken</span>
+            <span class="hint">Erleichtert das Abhaken mit dem Daumen im Supermarkt.</span>
+          </span>
           <input id="ed-tap" type="checkbox" ${this._config.tap_row_to_check !== false ? "checked" : ""}>
         </label>
         <label class="toggle">
-          <span>Kompakte Ansicht</span>
+          <span class="toggle-text">
+            <span>Kompakte Ansicht</span>
+            <span class="hint">Reduziert Abstände für Dashboards mit vielen Artikeln.</span>
+          </span>
           <input id="ed-compact" type="checkbox" ${this._config.compact ? "checked" : ""}>
         </label>
       </div>

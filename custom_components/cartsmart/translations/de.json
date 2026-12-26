@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HA CartSmart",
-        "description": "Soll eine neue Liste angelegt oder eine vorhandene verwendet werden?",
+        "description": "HA CartSmart erweitert eine normale Home-Assistant-To-do-Liste um automatische Kategorien, Ladenweg-Sortierung und Einkaufswagen – Sprachsteuerung und Automationen funktionieren weiter.\n\nSoll eine neue Liste angelegt oder eine vorhandene verwendet werden?",
         "menu_options": {
           "new": "Neue Liste anlegen",
           "existing": "Vorhandene Liste verwenden"
@@ -11,31 +11,43 @@
       },
       "new": {
         "title": "Neue Liste anlegen",
+        "description": "Erstellt eine neue Local-To-do-Liste (oder nutzt eine bereits gleichnamige vorhandene Liste) und verknüpft sie mit HA CartSmart.",
         "data": {
           "name": "Name der Liste"
+        },
+        "data_description": {
+          "name": "Anzeigename der neuen Einkaufsliste, z. B. Einkaufsliste."
         }
       },
       "existing": {
         "title": "Vorhandene Liste verwenden",
+        "description": "Wähle die To-do-Liste, die HA CartSmart für Benachrichtigungs-Events überwacht und als Standard für Dashboard-Karten nutzt. Bestehende Artikel bleiben unverändert.",
         "data": {
           "entity_id": "To-do-Liste"
+        },
+        "data_description": {
+          "entity_id": "Beliebige Home-Assistant-Entität der Domäne todo (z. B. Local To-do)."
         }
       }
     },
     "error": {
-      "create_failed": "Die Liste konnte nicht angelegt werden.",
+      "create_failed": "Die Liste konnte nicht angelegt werden. Bitte prüfe, ob die Integration „Local To-do“ verfügbar ist.",
       "invalid_name": "Bitte einen gültigen Listennamen eingeben."
     },
     "abort": {
-      "already_configured": "HA CartSmart ist bereits eingerichtet."
+      "already_configured": "HA CartSmart ist bereits eingerichtet. Nutze „Konfigurieren“, um die verknüpfte Liste zu ändern."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "HA CartSmart",
+        "title": "HA CartSmart Einstellungen",
+        "description": "Wähle die To-do-Liste, die für das Ereignis cartsmart_item_added überwacht und als Standard für CartSmart-Karten ohne eigene Entitätsangabe verwendet wird.",
         "data": {
           "entity_id": "To-do-Liste"
+        },
+        "data_description": {
+          "entity_id": "Nach dem Speichern wird HA CartSmart neu geladen und alle Standardkarten aktualisieren sich automatisch."
         }
       }
     }
@@ -43,21 +55,21 @@
   "services": {
     "checkout": {
       "name": "Einkauf abschließen",
-      "description": "Markiert alle Artikel im Wagen als erledigt auf der To-do-Liste.",
+      "description": "Markiert alle Artikel im Einkaufswagen als erledigt auf der To-do-Liste und entfernt ihren Wagen-Status. Ideal für Geofencing-Automationen beim Verlassen des Supermarkts.",
       "fields": {
         "entity_id": {
           "name": "To-do-Liste",
-          "description": "Optionale To-do-Liste. Standardmäßig wird die konfigurierte CartSmart-Liste verwendet."
+          "description": "Optionale To-do-Liste. Leer lassen, um die in HA CartSmart konfigurierte Liste zu verwenden."
         }
       }
     },
     "clear_cart": {
       "name": "Wagen leeren",
-      "description": "Entfernt die Markierung „Im Wagen“ ohne Artikel als erledigt zu markieren.",
+      "description": "Entfernt die Markierung „Im Wagen“ von Artikeln, ohne sie auf der To-do-Liste als erledigt abzuhaken.",
       "fields": {
         "entity_id": {
           "name": "To-do-Liste",
-          "description": "Optionale To-do-Liste. Leer lassen, um alle Listen zurückzusetzen."
+          "description": "Optionale To-do-Liste. Leer lassen, um die Wagen-Markierungen aller Listen zurückzusetzen."
         }
       }
     }

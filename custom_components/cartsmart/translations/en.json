@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HA CartSmart",
-        "description": "Create a new list or use an existing one?",
+        "description": "HA CartSmart adds automatic categories, store route ordering, and shopping cart tracking on top of a standard Home Assistant to-do list so voice assistants and automations keep working.\n\nWould you like to create a new list or connect an existing one?",
         "menu_options": {
           "new": "Create a new list",
           "existing": "Use an existing list"
@@ -11,31 +11,43 @@
       },
       "new": {
         "title": "Create a new list",
+        "description": "Creates a new Local To-do list (or reuses an existing one with the same name) and links HA CartSmart to it.",
         "data": {
           "name": "List name"
+        },
+        "data_description": {
+          "name": "Display name for the new to-do list, e.g. Einkaufsliste."
         }
       },
       "existing": {
         "title": "Use an existing list",
+        "description": "Select the to-do list HA CartSmart should monitor for new items and use as the default for cards. Existing items are not modified.",
         "data": {
           "entity_id": "To-do list"
+        },
+        "data_description": {
+          "entity_id": "Any Home Assistant todo.* entity (e.g. Local To-do)."
         }
       }
     },
     "error": {
-      "create_failed": "The list could not be created.",
+      "create_failed": "The list could not be created. Please make sure the Local To-do integration is available.",
       "invalid_name": "Please enter a valid list name."
     },
     "abort": {
-      "already_configured": "HA CartSmart is already configured."
+      "already_configured": "HA CartSmart is already configured. Use 'Configure' to change the linked to-do list."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "HA CartSmart",
+        "title": "HA CartSmart settings",
+        "description": "Choose the to-do list monitored for cartsmart_item_added events and used as the default for CartSmart dashboard cards without an explicit entity.",
         "data": {
           "entity_id": "To-do list"
+        },
+        "data_description": {
+          "entity_id": "Changing this reloads HA CartSmart and updates all cards using the default list."
         }
       }
     }
@@ -43,21 +55,21 @@
   "services": {
     "checkout": {
       "name": "Complete shopping trip",
-      "description": "Marks all items currently in the cart as completed on the to-do list.",
+      "description": "Marks all items currently placed in the cart as completed on the to-do list and clears their cart status. Ideal for geofencing automations when leaving the store.",
       "fields": {
         "entity_id": {
           "name": "To-do list",
-          "description": "Optional to-do list entity. Defaults to the configured CartSmart list."
+          "description": "Optional to-do list entity. Leave empty to use the list configured in the HA CartSmart integration."
         }
       }
     },
     "clear_cart": {
       "name": "Clear cart",
-      "description": "Removes the 'in cart' mark from items without completing them.",
+      "description": "Removes the 'in cart' mark from items without marking them as completed on the to-do list.",
       "fields": {
         "entity_id": {
           "name": "To-do list",
-          "description": "Optional to-do list entity. If omitted, clears cart marks across all lists."
+          "description": "Optional to-do list entity. Leave empty to clear cart marks across all lists."
         }
       }
     }

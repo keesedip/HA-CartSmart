@@ -1,22 +1,29 @@
 blueprint:
   name: HA CartSmart - neue Artikel melden
   description: >-
-    Sendet eine Push-Nachricht an die ausgewählten Handys, sobald ein Artikel
-    neu auf der Einkaufsliste steht. Optional wird die Person, die den Artikel
-    hinzugefügt hat, nicht benachrichtigt.
+    Sendet eine Push-Nachricht an die ausgewählten Handys, sobald ein neuer oder
+    wieder aktivierter Artikel auf der Einkaufsliste steht.
+
+
+    Voraussetzung: Die Integration **HA CartSmart** muss eingerichtet und mit
+    derselben To-do-Liste verknüpft sein. Optional werden Geräte der Person, die
+    den Artikel hinzugefügt hat, automatisch übersprungen.
   domain: automation
   source_url: https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml
   input:
     liste:
       name: Einkaufsliste
-      description: Dieselbe Liste wie in der Integration.
+      description: >-
+        Dieselbe To-do-Liste wie in den Einstellungen der HA-CartSmart-Integration.
       default: todo.einkaufsliste
       selector:
         entity:
           domain: todo
     geraete:
       name: Handys
-      description: Geräte mit der Home Assistant Companion App.
+      description: >-
+        Geräte mit der Home Assistant Companion App. Der Benachrichtigungsdienst
+        wird automatisch aus dem Gerätenamen gebildet (`notify.mobile_app_<gerätename>`).
       selector:
         device:
           integration: mobile_app
@@ -25,18 +32,21 @@ blueprint:
       name: Absender nicht benachrichtigen
       description: >-
         Überspringt Geräte der Person, die den Artikel hinzugefügt hat
-        (über die zugeordneten Device-Tracker der Person).
+        (ermittelt über die zugeordneten Device-Tracker der jeweiligen Person).
       default: true
       selector:
         boolean: {}
     titel:
-      name: Titel
+      name: Titel der Benachrichtigung
+      description: Überschrift der Push-Nachricht.
       default: "🛒 Einkaufsliste"
       selector:
         text: {}
     klickziel:
       name: Ziel beim Antippen
-      description: Dashboard-Pfad, z. B. /lovelace/einkauf
+      description: >-
+        Dashboard-Pfad beim Tippen auf die Benachrichtigung, z. B.
+        `/lovelace/einkauf` oder `/todo?entity_id=todo.einkaufsliste`.
       default: /todo?entity_id=todo.einkaufsliste
       selector:
         text: {}
