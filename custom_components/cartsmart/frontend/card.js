@@ -375,9 +375,203 @@ function escapeHtml(value) {
   );
 }
 
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+function normalizeHexColor(value) {
+  if (typeof value !== "string") return null;
+  const cleaned = value.trim();
+  return HEX_COLOR_RE.test(cleaned) ? cleaned.toLowerCase() : null;
+}
+
+/**
+ * Build a filesystem-safe download filename matching the backend format.
+ */
+function buildExportFilename(listName, exportedAtMs = Date.now()) {
+  let raw = String(listName ?? "").trim().toLowerCase();
+  raw = raw
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss");
+  const slug = raw
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/^-+|-+$/g, "") || "backup";
+  const datePart = new Date(exportedAtMs).toISOString().slice(0, 10);
+  return `cartsmart-${slug}-${datePart}.json`;
+}
+
+/**
+ * Convert Home Assistant todo items + CartSmart metadata into a CartSmart Android v1 backup object.
+ */
+function buildAndroidBackup({
+  items = [],
+  meta = {},
+  includeHistory = true,
+  includeMetadata = true,
+  exportedAt = Date.now(),
+} = {}) {
+  const ts = Math.trunc(exportedAt);
+  const cart = meta && typeof meta.cart === "object" && meta.cart ? meta.cart : {};
+  const exportedItems = [];
+  const usedIds = new Set();
+  const openKeys = new Set();
+
+  const makeUniqueId = (preferred, fallbackIdx) => {
+    const base =
+      typeof preferred === "string" && preferred.trim()
+        ? preferred.trim()
+        : `ha_${fallbackIdx}`;
+    let candidate = base;
+    let suffix = 1;
+    while (usedIds.has(candidate)) {
+      candidate = `${base}_${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(candidate);
+    return candidate;
+  };
+
+  const list = Array.isArray(items) ? items : [];
+
+  for (let idx = 0; idx < list.length; idx += 1) {
+    const item = list[idx];
+    if (!item || item.status !== "needs_action") continue;
+    const summary = String(item.summary ?? "").trim();
+    if (!summary) continue;
+
+    const uid = typeof item.uid === "string" ? item.uid : "";
+    const id = makeUniqueId(uid, idx);
+    const key = normalizeKey(summary);
+    if (key) openKeys.add(key);
+
+    exportedItems.push({
+      id,
+      summary,
+      note: String(item.description ?? "").trim(),
+      status: "NEEDS_ACTION",
+      inCart: Boolean(uid && cart[uid]),
+      sortOrder: exportedItems.length,
+      updatedAt: ts,
+    });
+  }
+
+  if (includeHistory) {
+    const seenHistoryKeys = new Set();
+    const selectedCompleted = [];
+    for (let idx = list.length - 1; idx >= 0; idx -= 1) {
+      const item = list[idx];
+      if (!item || item.status !== "completed") continue;
+      const summary = String(item.summary ?? "").trim();
+      if (!summary) continue;
+      const key = normalizeKey(summary);
+      if (!key || openKeys.has(key) || seenHistoryKeys.has(key)) continue;
+      seenHistoryKeys.add(key);
+      selectedCompleted.push({ idx, item, summary });
+    }
+    selectedCompleted.reverse();
+    for (const { idx, item, summary } of selectedCompleted) {
+      exportedItems.push({
+        id: makeUniqueId(item.uid, idx),
+        summary,
+        note: String(item.description ?? "").trim(),
+        status: "COMPLETED",
+        inCart: false,
+        sortOrder: exportedItems.length,
+        updatedAt: 0,
+      });
+    }
+  }
+
+  const learned = {};
+  const order = [];
+  const customCategories = [];
+  const categoryEdits = [];
+
+  if (includeMetadata && meta && typeof meta === "object") {
+    if (meta.learned && typeof meta.learned === "object") {
+      for (const [rawKey, rawCat] of Object.entries(meta.learned)) {
+        if (typeof rawKey === "string" && typeof rawCat === "string") {
+          const k = rawKey.trim().toLowerCase();
+          const c = rawCat.trim();
+          if (k && c) learned[k] = c;
+        }
+      }
+    }
+
+    const seenOrder = new Set();
+    if (Array.isArray(meta.order)) {
+      for (const catId of meta.order) {
+        if (typeof catId === "string") {
+          const cleaned = catId.trim();
+          if (cleaned && !seenOrder.has(cleaned)) {
+            order.push(cleaned);
+            seenOrder.add(cleaned);
+          }
+        }
+      }
+    }
+
+    const seenCustom = new Set();
+    if (Array.isArray(meta.custom)) {
+      meta.custom.forEach((entry, idx) => {
+        if (!entry || typeof entry !== "object") return;
+        const name = String(entry.name ?? "").trim().slice(0, 40);
+        const catId = String(entry.id ?? name).trim().slice(0, 40);
+        if (!name || !catId || catId === FALLBACK_CATEGORY || seenCustom.has(catId)) return;
+        const icon = String(entry.icon ?? "🏷️").trim().slice(0, 8) || "🏷️";
+        const colorHex =
+          normalizeHexColor(entry.color) || COLOR_PALETTE[idx % COLOR_PALETTE.length];
+        customCategories.push({ id: catId, name, icon, colorHex });
+        seenCustom.add(catId);
+      });
+    }
+
+    if (meta.edits && typeof meta.edits === "object") {
+      for (const [rawCatId, patch] of Object.entries(meta.edits)) {
+        const cleanId = typeof rawCatId === "string" ? rawCatId.trim() : "";
+        if (!cleanId || !patch || typeof patch !== "object") continue;
+        const editName =
+          typeof patch.name === "string" && patch.name.trim()
+            ? patch.name.trim().slice(0, 40)
+            : null;
+        const editIcon =
+          typeof patch.icon === "string" && patch.icon.trim()
+            ? patch.icon.trim().slice(0, 8)
+            : null;
+        const editColor = normalizeHexColor(patch.color);
+        const hidden = Boolean(patch.hidden === true && cleanId !== FALLBACK_CATEGORY);
+        if (editName !== null || editIcon !== null || editColor !== null || hidden) {
+          categoryEdits.push({
+            categoryId: cleanId,
+            name: editName,
+            icon: editIcon,
+            colorHex: editColor,
+            hidden,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    version: 1,
+    exportedAt: ts,
+    items: exportedItems,
+    learned,
+    order,
+    customCategories,
+    categoryEdits,
+  };
+}
+
 const SVG = {
   plus: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>`,
   route: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h6v-2H3v2zm0-5h12v-2H3v2zm0-7v2h18V6H3z"/></svg>`,
+  download: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>`,
+  share: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>`,
+  copy: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>`,
   check: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`,
   trash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
@@ -1232,6 +1426,74 @@ select:focus-visible {
 }
 
 .toast-action:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* Export Modal */
+.export-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.export-option {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--cs-surface);
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.export-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.export-option-sub {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--cs-muted);
+  line-height: 1.3;
+}
+
+.export-option input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--cs-accent);
+  flex-shrink: 0;
+}
+
+.export-hint {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--cs-muted);
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--cs-divider);
+  margin: 10px 0 12px;
+}
+
+.export-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.export-actions-secondary {
+  display: flex;
+  gap: 8px;
+}
+
+.export-actions-secondary > button {
+  flex: 1;
+}
 `;
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
@@ -1260,6 +1522,9 @@ class CartSmartCard extends BaseHTMLElement {
     this._showAllHistory = false;
     this._dragging = false;
     this._editingItem = null;
+    this._exportModalOpen = false;
+    this._exportIncludeHistory = true;
+    this._exportIncludeMetadata = true;
     this._editingCategoryId = null;
     this._selectedColor = COLOR_PALETTE[0];
     this._pendingDeleteCategory = null;
@@ -1561,7 +1826,8 @@ class CartSmartCard extends BaseHTMLElement {
             </div>
           </div>
           <div class="header-actions">
-            <button type="button" class="icon-btn" id="route-btn" data-action="toggle-route" title="Ladenweg & Kategorien">${SVG.route}</button>
+            <button type="button" class="icon-btn" id="export-btn" data-action="open-export" title="Für CartSmart Android exportieren" aria-label="Für CartSmart Android exportieren">${SVG.download}</button>
+            <button type="button" class="icon-btn" id="route-btn" data-action="toggle-route" title="Ladenweg & Kategorien" aria-label="Ladenweg & Kategorien">${SVG.route}</button>
           </div>
         </div>
 
@@ -1649,8 +1915,9 @@ class CartSmartCard extends BaseHTMLElement {
     });
 
     root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this._editingItem) {
-        this._closeEditModal();
+      if (e.key === "Escape") {
+        if (this._editingItem) this._closeEditModal();
+        if (this._exportModalOpen) this._closeExportModal();
       }
     });
 
@@ -1870,7 +2137,9 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _openEditModal(item) {
+    this._exportModalOpen = false;
     this._editingItem = item;
+    this._renderHeader();
     this._renderModal();
     requestAnimationFrame(() => {
       const nameInput = this.shadowRoot?.getElementById("modal-item-name");
@@ -2027,6 +2296,144 @@ class CartSmartCard extends BaseHTMLElement {
     this._render();
   }
 
+  _openExportModal() {
+    this._editingItem = null;
+    this._exportModalOpen = true;
+    this._renderHeader();
+    this._renderModal();
+  }
+
+  _closeExportModal() {
+    this._exportModalOpen = false;
+    this._renderHeader();
+    this._renderModal();
+  }
+
+  _buildCurrentAndroidBackup(exportedAt = Date.now()) {
+    return buildAndroidBackup({
+      items: this._items,
+      meta: this._meta,
+      includeHistory: this._exportIncludeHistory,
+      includeMetadata: this._exportIncludeMetadata,
+      exportedAt,
+    });
+  }
+
+  _canShareFiles() {
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.share !== "function" ||
+      typeof navigator.canShare !== "function" ||
+      typeof File === "undefined"
+    ) {
+      return false;
+    }
+    try {
+      const probe = new File(["{}"], "cartsmart-backup.json", {
+        type: "application/json",
+      });
+      return navigator.canShare({ files: [probe] });
+    } catch {
+      return false;
+    }
+  }
+
+  _triggerBlobDownload(jsonText, filename) {
+    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async _downloadAndroidBackup() {
+    const filename = buildExportFilename(this._getDisplayTitle());
+
+    if (this._meta.export_url && this._hass?.callWS) {
+      try {
+        const params = new URLSearchParams({
+          entity_id: this._resolveEntity(),
+          include_history: this._exportIncludeHistory ? "1" : "0",
+          include_metadata: this._exportIncludeMetadata ? "1" : "0",
+        });
+        const signed = await this._hass.callWS({
+          type: "auth/sign_path",
+          path: `${this._meta.export_url}?${params.toString()}`,
+        });
+        if (signed?.path) {
+          const url = this._hass.hassUrl
+            ? this._hass.hassUrl(signed.path)
+            : signed.path;
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          link.rel = "noopener";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          this._closeExportModal();
+          this._showToast(`Export gestartet: ${filename}`);
+          return;
+        }
+      } catch {
+        // Fall back to local Blob download when signed HTTP path is unavailable
+      }
+    }
+
+    try {
+      const jsonText = JSON.stringify(this._buildCurrentAndroidBackup(), null, 2);
+      this._triggerBlobDownload(jsonText, filename);
+      this._closeExportModal();
+      this._showToast(`Export erstellt: ${filename}`);
+    } catch (err) {
+      this._showToast(`Export fehlgeschlagen: ${err?.message || err}`);
+    }
+  }
+
+  async _shareAndroidBackup() {
+    const filename = buildExportFilename(this._getDisplayTitle());
+    try {
+      const jsonText = JSON.stringify(this._buildCurrentAndroidBackup(), null, 2);
+      const file = new File([jsonText], filename, { type: "application/json" });
+      await navigator.share({
+        files: [file],
+        title: `CartSmart: ${this._getDisplayTitle()}`,
+      });
+      this._closeExportModal();
+      this._showToast(`Export geteilt: ${filename}`);
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      this._showToast(`Teilen fehlgeschlagen: ${err?.message || err}`);
+    }
+  }
+
+  async _copyAndroidBackup() {
+    try {
+      const jsonText = JSON.stringify(this._buildCurrentAndroidBackup(), null, 2);
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(jsonText);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = jsonText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      this._closeExportModal();
+      this._showToast("CartSmart-JSON in Zwischenablage kopiert");
+    } catch (err) {
+      this._showToast(`Kopieren fehlgeschlagen: ${err?.message || err}`);
+    }
+  }
+
   async _handleClick(e) {
     const actionEl = e.target.closest("[data-action]");
     if (!actionEl) {
@@ -2044,6 +2451,22 @@ class CartSmartCard extends BaseHTMLElement {
     const { action, id, uid, summary, color, icon } = actionEl.dataset;
 
     switch (action) {
+      case "open-export":
+        this._openExportModal();
+        break;
+
+      case "export-download":
+        await this._downloadAndroidBackup();
+        break;
+
+      case "export-share":
+        await this._shareAndroidBackup();
+        break;
+
+      case "export-copy":
+        await this._copyAndroidBackup();
+        break;
+
       case "toggle-route":
         this._routeMode = !this._routeMode;
         this._editingCategoryId = null;
@@ -2088,11 +2511,15 @@ class CartSmartCard extends BaseHTMLElement {
       }
 
       case "modal-backdrop":
-        if (e.target === actionEl) this._closeEditModal();
+        if (e.target === actionEl) {
+          if (this._editingItem) this._closeEditModal();
+          if (this._exportModalOpen) this._closeExportModal();
+        }
         break;
 
       case "modal-close":
-        this._closeEditModal();
+        if (this._editingItem) this._closeEditModal();
+        if (this._exportModalOpen) this._closeExportModal();
         break;
 
       case "modal-save":
@@ -2327,6 +2754,8 @@ class CartSmartCard extends BaseHTMLElement {
       fill.style.width = "0%";
     }
 
+    const exportBtn = root.getElementById("export-btn");
+    if (exportBtn) exportBtn.classList.toggle("active", this._exportModalOpen);
     const routeBtn = root.getElementById("route-btn");
     routeBtn.classList.toggle("active", this._routeMode);
     root.getElementById("composer").hidden = this._routeMode;
@@ -2617,6 +3046,12 @@ class CartSmartCard extends BaseHTMLElement {
   _renderModal() {
     const area = this.shadowRoot?.getElementById("modal-area");
     if (!area) return;
+
+    if (this._exportModalOpen) {
+      this._renderExportModal(area);
+      return;
+    }
+
     const item = this._editingItem;
     if (!item) {
       area.innerHTML = "";
@@ -2674,6 +3109,85 @@ class CartSmartCard extends BaseHTMLElement {
     };
     this.shadowRoot.getElementById("modal-item-name")?.addEventListener("keydown", submitOnEnter);
     this.shadowRoot.getElementById("modal-item-note")?.addEventListener("keydown", submitOnEnter);
+  }
+
+  _renderExportModal(area) {
+    const backup = this._buildCurrentAndroidBackup();
+    const openCount = backup.items.filter((i) => i.status === "NEEDS_ACTION").length;
+    const historyCount = backup.items.filter((i) => i.status === "COMPLETED").length;
+    const learnedCount = Object.keys(backup.learned).length;
+    const customCount = backup.customCategories.length;
+    const canShare = this._canShareFiles();
+
+    const pills = [
+      `<span class="pill">${openCount === 1 ? "1 offener Artikel" : `${openCount} offene Artikel`}</span>`,
+    ];
+    if (this._exportIncludeHistory && historyCount > 0) {
+      pills.push(`<span class="pill">${historyCount} Verlauf</span>`);
+    }
+    if (this._exportIncludeMetadata) {
+      if (customCount > 0) {
+        pills.push(
+          `<span class="pill">${customCount === 1 ? "1 eigene Kategorie" : `${customCount} eigene Kategorien`}</span>`
+        );
+      }
+      if (learnedCount > 0) {
+        pills.push(`<span class="pill">${learnedCount} gelernt</span>`);
+      }
+    }
+
+    area.innerHTML = `
+      <div class="modal-backdrop" data-action="modal-backdrop">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="Für CartSmart Android exportieren">
+          <div class="modal-head">
+            <h3>Für CartSmart Android exportieren</h3>
+            <button type="button" class="row-btn" data-action="modal-close" aria-label="Schließen">${SVG.close}</button>
+          </div>
+          <div class="export-summary">${pills.join("")}</div>
+          <label class="export-option">
+            <span class="export-option-text">
+              <span>Verlauf („Schon mal gekauft“) einschließen</span>
+              <span class="export-option-sub">Übernimmt erledigte Artikel für Vorschläge &amp; Schnellauswahl.</span>
+            </span>
+            <input id="export-include-history" type="checkbox" ${this._exportIncludeHistory ? "checked" : ""}>
+          </label>
+          <label class="export-option">
+            <span class="export-option-text">
+              <span>Ladenweg &amp; Kategorien einschließen</span>
+              <span class="export-option-sub">Übernimmt Reihenfolge, eigene/bearbeitete Kategorien und gelernte Zuordnungen.</span>
+            </span>
+            <input id="export-include-metadata" type="checkbox" ${this._exportIncludeMetadata ? "checked" : ""}>
+          </label>
+          <div class="export-hint">
+            In <strong>CartSmart Android</strong> unter <strong>Einstellungen → Offline-Sync &amp; Backup</strong> als JSON-Datei importieren („Zusammenführen“ oder „Backup komplett wiederherstellen“).
+          </div>
+          <div class="export-actions">
+            <button type="button" class="checkout-btn" data-action="export-download">
+              ${SVG.download} JSON-Datei herunterladen
+            </button>
+            <div class="export-actions-secondary">
+              ${canShare ? `<button type="button" class="secondary-btn" data-action="export-share">${SVG.share} Teilen</button>` : ""}
+              <button type="button" class="secondary-btn" data-action="export-copy">
+                ${SVG.copy} JSON kopieren
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.shadowRoot
+      .getElementById("export-include-history")
+      ?.addEventListener("change", (ev) => {
+        this._exportIncludeHistory = ev.target.checked;
+        this._renderModal();
+      });
+    this.shadowRoot
+      .getElementById("export-include-metadata")
+      ?.addEventListener("change", (ev) => {
+        this._exportIncludeMetadata = ev.target.checked;
+        this._renderModal();
+      });
   }
 }
 
@@ -2773,7 +3287,7 @@ class CartSmartCardEditor extends BaseHTMLElement {
         <label class="toggle">
           <span class="toggle-text">
             <span>Kopfzeile &amp; Fortschrittsbalken anzeigen</span>
-            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler und Ladenweg-Taste.</span>
+            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler, Export- und Ladenweg-Taste.</span>
           </span>
           <input id="ed-header" type="checkbox" ${this._config.show_header !== false ? "checked" : ""}>
         </label>
@@ -2854,6 +3368,8 @@ export {
   parseQuantity,
   normalizeKey,
   guessCategory,
+  buildAndroidBackup,
+  buildExportFilename,
   CartSmartCard,
   CartSmartCardEditor,
 };

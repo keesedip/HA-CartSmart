@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 COMP_DIR = ROOT / "custom_components" / "cartsmart"
 
 
-def _load_cartsmart_store_module():
-    """Load const.py and store.py without requiring homeassistant installed."""
+def _load_cartsmart_modules():
+    """Load const.py, store.py, and backup.py without requiring homeassistant installed."""
     pkg_name = "cartsmart_test_pkg"
     pkg = types.ModuleType(pkg_name)
     pkg.__path__ = [str(COMP_DIR)]
@@ -32,12 +32,22 @@ def _load_cartsmart_store_module():
     store_mod = importlib.util.module_from_spec(store_spec)
     sys.modules[f"{pkg_name}.store"] = store_mod
     store_spec.loader.exec_module(store_mod)
-    return const_mod, store_mod
+
+    backup_spec = importlib.util.spec_from_file_location(
+        f"{pkg_name}.backup", COMP_DIR / "backup.py"
+    )
+    backup_mod = importlib.util.module_from_spec(backup_spec)
+    sys.modules[f"{pkg_name}.backup"] = backup_mod
+    backup_spec.loader.exec_module(backup_mod)
+    return const_mod, store_mod, backup_mod
 
 
-CONST, STORE_MOD = _load_cartsmart_store_module()
+CONST, STORE_MOD, BACKUP_MOD = _load_cartsmart_modules()
 CartSmartStore = STORE_MOD.CartSmartStore
 normalize_data = STORE_MOD.normalize_data
+build_android_backup = BACKUP_MOD.build_android_backup
+build_export_filename = BACKUP_MOD.build_export_filename
+normalize_key = BACKUP_MOD.normalize_key
 
 
 class MemoryStorage:
@@ -169,9 +179,178 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
         # Protect Sonstiges from deletion
         self.assertFalse(store.remove_category("Sonstiges"))
 
-        # Payload includes default_entity
-        payload = store.as_payload(default_entity="todo.supermarkt")
+        # Payload includes default_entity and optional export_url
+        payload = store.as_payload(
+            default_entity="todo.supermarkt",
+            export_url=CONST.EXPORT_URL,
+        )
         self.assertEqual(payload["default_entity"], "todo.supermarkt")
+        self.assertEqual(payload["export_url"], "/api/cartsmart/export")
+
+
+class TestAndroidBackupExport(unittest.TestCase):
+    def test_build_export_filename(self):
+        ts = 1_798_459_200_000  # 2026-12-28T12:00:00Z
+        self.assertEqual(
+            build_export_filename("Wocheneinkauf (Süd)!", ts),
+            "cartsmart-wocheneinkauf-sued-2026-12-28.json",
+        )
+        self.assertEqual(
+            build_export_filename("   ", ts),
+            "cartsmart-backup-2026-12-28.json",
+        )
+
+    def test_normalize_key_matches_quantities(self):
+        self.assertEqual(normalize_key("2 l Milch"), "milch")
+        self.assertEqual(normalize_key("Sahne 2x"), "sahne")
+        self.assertEqual(normalize_key("3,5 % Milch"), "3,5 % milch")
+
+    def test_build_android_backup_full_and_minimal(self):
+        ts = 1_798_459_200_000
+        items = [
+            {
+                "uid": "u1",
+                "summary": "2 l Milch",
+                "description": "Bio 3,5 %",
+                "status": "needs_action",
+            },
+            {"uid": "u2", "summary": "Brot", "status": "needs_action"},
+            {"uid": "u3", "summary": "1 l Milch", "status": "completed"},
+            {"uid": "u4", "summary": "1 kg Kaffee", "status": "completed"},
+            {
+                "uid": "u5",
+                "summary": "500g Kaffee",
+                "description": "Bohnen",
+                "status": "completed",
+            },
+            {"uid": "u6", "summary": "   ", "status": "needs_action"},
+        ]
+        meta = {
+            "cart": {"u1": True, "u5": True},
+            "learned": {" Hafermilch ": "Getränke"},
+            "order": ["Obst/Gemüse", "Kühltheke", "Obst/Gemüse"],
+            "custom": [
+                {"id": "c_bio", "name": "Bioladen", "icon": "🌱", "color": "#2D8659"},
+                {"id": "c_nocolor", "name": "Baumarkt", "icon": "🔧"},
+                {"id": "Sonstiges", "name": "Sonstiges", "icon": "📦"},
+            ],
+            "edits": {
+                "Obst/Gemüse": {
+                    "name": "Frischetheke",
+                    "icon": "🥗",
+                    "color": "#4CAF50",
+                },
+                "Spielwaren": {"hidden": True},
+                "Sonstiges": {"hidden": True},
+            },
+        }
+
+        backup = build_android_backup(
+            items=items,
+            meta=meta,
+            include_history=True,
+            include_metadata=True,
+            exported_at=ts,
+        )
+        self.assertEqual(backup["version"], 1)
+        self.assertEqual(backup["exportedAt"], ts)
+        self.assertEqual(
+            backup["items"],
+            [
+                {
+                    "id": "u1",
+                    "summary": "2 l Milch",
+                    "note": "Bio 3,5 %",
+                    "status": "NEEDS_ACTION",
+                    "inCart": True,
+                    "sortOrder": 0,
+                    "updatedAt": ts,
+                },
+                {
+                    "id": "u2",
+                    "summary": "Brot",
+                    "note": "",
+                    "status": "NEEDS_ACTION",
+                    "inCart": False,
+                    "sortOrder": 1,
+                    "updatedAt": ts,
+                },
+                {
+                    "id": "u5",
+                    "summary": "500g Kaffee",
+                    "note": "Bohnen",
+                    "status": "COMPLETED",
+                    "inCart": False,
+                    "sortOrder": 2,
+                    "updatedAt": 0,
+                },
+            ],
+        )
+        self.assertEqual(backup["learned"], {"hafermilch": "Getränke"})
+        self.assertEqual(backup["order"], ["Obst/Gemüse", "Kühltheke"])
+        self.assertEqual(
+            backup["customCategories"],
+            [
+                {
+                    "id": "c_bio",
+                    "name": "Bioladen",
+                    "icon": "🌱",
+                    "colorHex": "#2d8659",
+                },
+                {
+                    "id": "c_nocolor",
+                    "name": "Baumarkt",
+                    "icon": "🔧",
+                    "colorHex": "#2d8659",
+                },
+            ],
+        )
+        self.assertEqual(
+            backup["categoryEdits"],
+            [
+                {
+                    "categoryId": "Obst/Gemüse",
+                    "name": "Frischetheke",
+                    "icon": "🥗",
+                    "colorHex": "#4caf50",
+                    "hidden": False,
+                },
+                {
+                    "categoryId": "Spielwaren",
+                    "name": None,
+                    "icon": None,
+                    "colorHex": None,
+                    "hidden": True,
+                },
+            ],
+        )
+
+        minimal = build_android_backup(
+            items=items,
+            meta=meta,
+            include_history=False,
+            include_metadata=False,
+            exported_at=ts,
+        )
+        self.assertEqual(len(minimal["items"]), 2)
+        self.assertEqual(minimal["learned"], {})
+        self.assertEqual(minimal["order"], [])
+        self.assertEqual(minimal["customCategories"], [])
+        self.assertEqual(minimal["categoryEdits"], [])
+
+    def test_duplicate_and_missing_uids_get_unique_ids(self):
+        backup = build_android_backup(
+            items=[
+                {"uid": "dup", "summary": "Apfel", "status": "needs_action"},
+                {"uid": "dup", "summary": "Birne", "status": "needs_action"},
+                {"summary": "Banane", "status": "needs_action"},
+            ],
+            meta={},
+            exported_at=1000,
+        )
+        ids = [item["id"] for item in backup["items"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all(ids))
 
 
 class TestIntegrationMetadata(unittest.TestCase):

@@ -6,6 +6,8 @@ import {
   CartSmartCard,
   CartSmartCardEditor,
   DEFAULT_CATEGORIES,
+  buildAndroidBackup,
+  buildExportFilename,
 } from "../custom_components/cartsmart/frontend/card.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,5 +102,113 @@ assert.deepEqual(
   { entity: "todo.wocheneinkauf" }
 );
 assert.ok(DEFAULT_CATEGORIES.length >= 17);
+
+// 4. Test CartSmart Android backup export schema & options
+const fixedTs = Date.UTC(2026, 11, 28, 12, 0, 0);
+assert.equal(
+  buildExportFilename("Wocheneinkauf (Süd)!", fixedTs),
+  "cartsmart-wocheneinkauf-sued-2026-12-28.json"
+);
+assert.equal(buildExportFilename("   ", fixedTs), "cartsmart-backup-2026-12-28.json");
+
+const sampleItems = [
+  { uid: "u1", summary: "2 l Milch", description: "Bio 3,5 %", status: "needs_action" },
+  { uid: "u2", summary: "Brot", status: "needs_action" },
+  { uid: "u3", summary: "1 l Milch", status: "completed" }, // skipped because Milch is open
+  { uid: "u4", summary: "1 kg Kaffee", status: "completed" }, // older duplicate
+  { uid: "u5", summary: "500g Kaffee", description: "Bohnen", status: "completed" }, // latest kept
+  { uid: "u6", summary: "   ", status: "needs_action" }, // ignored blank
+];
+const sampleMeta = {
+  cart: { u1: true, u5: true },
+  learned: { " Hafermilch ": "Getränke" },
+  order: ["Obst/Gemüse", "Kühltheke", "Obst/Gemüse"],
+  custom: [
+    { id: "c_bio", name: "Bioladen", icon: "🌱", color: "#2D8659" },
+    { id: "c_nocolor", name: "Baumarkt", icon: "🔧" },
+    { id: "Sonstiges", name: "Sonstiges", icon: "📦" },
+  ],
+  edits: {
+    "Obst/Gemüse": { name: "Frischetheke", icon: "🥗", color: "#4CAF50" },
+    Spielwaren: { hidden: true },
+    Sonstiges: { hidden: true },
+  },
+};
+
+const fullBackup = buildAndroidBackup({
+  items: sampleItems,
+  meta: sampleMeta,
+  includeHistory: true,
+  includeMetadata: true,
+  exportedAt: fixedTs,
+});
+
+assert.equal(fullBackup.version, 1);
+assert.equal(fullBackup.exportedAt, fixedTs);
+assert.deepEqual(fullBackup.items, [
+  {
+    id: "u1",
+    summary: "2 l Milch",
+    note: "Bio 3,5 %",
+    status: "NEEDS_ACTION",
+    inCart: true,
+    sortOrder: 0,
+    updatedAt: fixedTs,
+  },
+  {
+    id: "u2",
+    summary: "Brot",
+    note: "",
+    status: "NEEDS_ACTION",
+    inCart: false,
+    sortOrder: 1,
+    updatedAt: fixedTs,
+  },
+  {
+    id: "u5",
+    summary: "500g Kaffee",
+    note: "Bohnen",
+    status: "COMPLETED",
+    inCart: false,
+    sortOrder: 2,
+    updatedAt: 0,
+  },
+]);
+assert.deepEqual(fullBackup.learned, { hafermilch: "Getränke" });
+assert.deepEqual(fullBackup.order, ["Obst/Gemüse", "Kühltheke"]);
+assert.deepEqual(fullBackup.customCategories, [
+  { id: "c_bio", name: "Bioladen", icon: "🌱", colorHex: "#2d8659" },
+  { id: "c_nocolor", name: "Baumarkt", icon: "🔧", colorHex: "#2d8659" },
+]);
+assert.deepEqual(fullBackup.categoryEdits, [
+  {
+    categoryId: "Obst/Gemüse",
+    name: "Frischetheke",
+    icon: "🥗",
+    colorHex: "#4caf50",
+    hidden: false,
+  },
+  {
+    categoryId: "Spielwaren",
+    name: null,
+    icon: null,
+    colorHex: null,
+    hidden: true,
+  },
+]);
+
+// Excluding history and metadata keeps only open items
+const minimalBackup = buildAndroidBackup({
+  items: sampleItems,
+  meta: sampleMeta,
+  includeHistory: false,
+  includeMetadata: false,
+  exportedAt: fixedTs,
+});
+assert.equal(minimalBackup.items.length, 2);
+assert.deepEqual(minimalBackup.learned, {});
+assert.deepEqual(minimalBackup.order, []);
+assert.deepEqual(minimalBackup.customCategories, []);
+assert.deepEqual(minimalBackup.categoryEdits, []);
 
 console.log("card.test.js: all checks ok");

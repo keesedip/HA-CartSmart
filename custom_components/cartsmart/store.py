@@ -145,11 +145,17 @@ class CartSmartStore:
         """Persist data immediately."""
         await self._backend.async_save(copy.deepcopy(self._data))
 
-    def as_payload(self, default_entity: str | None = None) -> dict[str, Any]:
+    def as_payload(
+        self,
+        default_entity: str | None = None,
+        export_url: str | None = None,
+    ) -> dict[str, Any]:
         """Build the WebSocket payload sent to frontend cards."""
         payload = copy.deepcopy(self._data)
         if default_entity:
             payload["default_entity"] = default_entity
+        if export_url:
+            payload["export_url"] = export_url
         return payload
 
     def update_cart(self, updates: dict[str, bool]) -> bool:
