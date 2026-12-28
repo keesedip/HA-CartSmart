@@ -259,5 +259,13 @@ python3 -m unittest discover -s tests -p "test_*.py" -v
 
 ---
 
+## Support the Project
+
+HA CartSmart is and will remain completely free and open source. If it helps you in everyday life and you'd like to say thanks with a coffee:
+
+☕ [Support via PayPal](https://www.paypal.me/payfourit)
+
+---
+
 ## License
 MIT — see [LICENSE](LICENSE).
