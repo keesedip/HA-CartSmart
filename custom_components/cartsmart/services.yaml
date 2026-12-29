@@ -13,3 +13,23 @@ clear_cart:
       selector:
         entity:
           domain: todo
+
+export_android:
+  fields:
+    entity_id:
+      example: todo.einkaufsliste
+      selector:
+        entity:
+          domain: todo
+    include_history:
+      default: true
+      selector:
+        boolean:
+    include_metadata:
+      default: true
+      selector:
+        boolean:
+    output_path:
+      example: /config/www/cartsmart-backup.json
+      selector:
+        text:

@@ -48,7 +48,8 @@
 - **Komplette Ladenweg- & Kategorieverwaltung** — Kategorien per **Drag & Drop** oder `▲`/`▼` sortieren, eigene Kategorien mit 18 Farben & Emoji-Auswahl anlegen, Standardkategorien bearbeiten, ausblenden, wiederherstellen oder zurücksetzen
 - **Einkaufswagen & Abschluss mit Rückgängig** — Fortschrittsbalken, einklappbare Kategorien, daumenfreundliche Zeilen, „Leeren“-Taste und „Einkauf abschließen“ mit 6-Sekunden-**Rückgängig**-Toast
 - **Visueller Karten-Editor & Sections-Layout** — alle Kartenoptionen direkt in der Home-Assistant-Oberfläche konfigurierbar (`cartsmart-card-editor`) inkl. nativer Grid-Unterstützung (`getGridOptions`)
-- **Home-Assistant-Dienste, Events & Blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, Ereignis `cartsmart_item_added` und Push-Blueprint mit optionalem Ausschluss des Absenders
+- **Export für CartSmart Android** — aktuelle Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen mit einem Tipp als importierbare JSON-Datei für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) herunterladen, teilen oder per Aktion `cartsmart.export_android` erstellen
+- **Home-Assistant-Dienste, Events & Blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, Ereignis `cartsmart_item_added` und Push-Blueprint mit optionalem Ausschluss des Absenders
 
 ---
 
@@ -121,6 +122,7 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` ziehen |
 | **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen |
 | **Ladenweg & Kategorien verwalten** | Listen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
+| **Für CartSmart Android exportieren** | Download-Symbol oben rechts antippen, optional Verlauf sowie Ladenweg/Kategorien auswählen und JSON-Datei herunterladen, teilen oder kopieren — in CartSmart Android unter **Einstellungen → Offline-Sync & Backup** importieren |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |
 
 ### Duplikate & Mengenangaben
@@ -190,9 +192,10 @@ actions:
       message: "Neu auf der Liste: {{ trigger.event.data.item }} ({{ trigger.event.data.open }} offen)"
 ```
 
-### Dienste (`cartsmart.checkout` & `cartsmart.clear_cart`)
+### Dienste (`cartsmart.checkout`, `cartsmart.clear_cart` & `cartsmart.export_android`)
 - **`cartsmart.checkout`**: markiert alle Artikel im Wagen als erledigt und leert den Wagen-Status (optional `entity_id`, Standard: konfigurierte Liste).
 - **`cartsmart.clear_cart`**: entfernt nur die „Im Wagen“-Markierungen ohne Artikel abzuhaken (optional `entity_id`).
+- **`cartsmart.export_android`**: erstellt ein CartSmart-Android-JSON-Backup (v1) der aktuellen Liste, gibt es optional als Antwortdaten zurück und schreibt es bei gesetztem `output_path` direkt als Datei (optional `entity_id`, `include_history`, `include_metadata`, `output_path`).
 
 #### Beispiel: Einkauf beim Verlassen des Supermarkts automatisch abschließen
 ```yaml
@@ -229,7 +232,8 @@ actions:
 |---|---|
 | `custom_components/cartsmart/const.py` | Gemeinsame Konstanten (Domäne, Events, Dienste, Speicher) |
 | `custom_components/cartsmart/store.py` | Validierter, normalisierter Metadatenspeicher (`.storage/cartsmart`) |
-| `custom_components/cartsmart/__init__.py` | Setup, statische Karte, Listenüberwachung, WebSocket-API, Dienste |
+| `custom_components/cartsmart/backup.py` | Export-Konverter für das CartSmart-Android-JSON-Format (v1) |
+| `custom_components/cartsmart/__init__.py` | Setup, statische Karte, Export-HTTP-Endpunkt (`/api/cartsmart/export`), Listenüberwachung, WebSocket-API, Dienste |
 | `custom_components/cartsmart/config_flow.py` | Einrichtungs- und Optionsdialog |
 | `custom_components/cartsmart/services.yaml` | Dienst-Schemata für Home Assistant Aktionen |
 | `custom_components/cartsmart/frontend/card.js` | Abhängigkeitsfreie Web Components (`cartsmart-card`, `cartsmart-card-editor`) & Wortliste |
@@ -238,8 +242,9 @@ actions:
 ### Speicher & WebSocket-API
 - Artikel (`summary`, `description`, `status`, Reihenfolge) liegen direkt in der Home-Assistant-`todo`-Entität.
 - Zusatzdaten (`cart`, `learned`, `order`, `custom`, `edits`) liegen in `.storage/cartsmart`.
+- **HTTP-Endpunkt**: `GET /api/cartsmart/export` (authentifiziert / signiert) liefert die aktuelle Liste als Download im CartSmart-Android-JSON-Format.
 - **WebSocket-Befehle**:
-  - `cartsmart/subscribe` — liefert den aktuellen Metadaten-Stand inkl. `default_entity`
+  - `cartsmart/subscribe` — liefert den aktuellen Metadaten-Stand inkl. `default_entity` und `export_url`
   - `cartsmart/update` — unterstützt `cart`, `clear_cart`, `learned` (`null` zum Verlernen), `order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
   - `cartsmart/checkout` & `cartsmart/undo_checkout` — serverseitiger Einkaufsabschluss und Rückgängig-Funktion
 

@@ -3,17 +3,27 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import json
 import logging
 from pathlib import Path
 from typing import Any
 
+from aiohttp import web
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    Context,
+    Event,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import (
@@ -25,15 +35,18 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
+from .backup import build_android_backup, build_export_filename
 from .const import (
     CARD_URL,
     CONF_ENTITY_ID,
     DEFAULT_LIST,
     DOMAIN,
     EVENT_ITEM_ADDED,
+    EXPORT_URL,
     LEGACY_STORAGE_KEY,
     SERVICE_CHECKOUT,
     SERVICE_CLEAR_CART,
+    SERVICE_EXPORT_ANDROID,
     SIGNAL_UPDATED,
     STORAGE_KEY,
     STORAGE_VERSION,
@@ -47,6 +60,15 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 COLOR_SCHEMA = vol.All(str, vol.Match(HEX_COLOR_RE))
 
 SERVICE_ENTITY_SCHEMA = vol.Schema({vol.Optional(CONF_ENTITY_ID): cv.entity_id})
+
+SERVICE_EXPORT_ANDROID_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_ENTITY_ID): cv.entity_id,
+        vol.Optional("include_history", default=True): cv.boolean,
+        vol.Optional("include_metadata", default=True): cv.boolean,
+        vol.Optional("output_path"): cv.string,
+    }
+)
 
 
 @dataclass
@@ -146,6 +168,98 @@ async def _async_checkout_items(
     return completed, failed
 
 
+def _write_export_file(path_str: str, content: str) -> None:
+    """Write exported JSON content to disk (executed in thread pool)."""
+    target = Path(path_str)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+
+
+async def _async_build_android_export(
+    hass: HomeAssistant,
+    entity_id: str,
+    *,
+    include_history: bool = True,
+    include_metadata: bool = True,
+) -> tuple[dict[str, Any], str] | None:
+    """Build a CartSmart Android backup payload and filename for a to-do entity."""
+    statuses = ["needs_action", "completed"] if include_history else ["needs_action"]
+    items = await _async_get_todo_items(hass, entity_id, status=statuses)
+    if items is None:
+        return None
+
+    runtime = _get_runtime(hass)
+    payload = build_android_backup(
+        items=items,
+        meta=runtime.store.data,
+        include_history=include_history,
+        include_metadata=include_metadata,
+    )
+
+    state = hass.states.get(entity_id)
+    friendly_name = (
+        state.attributes.get("friendly_name")
+        if state is not None and isinstance(state.attributes.get("friendly_name"), str)
+        else entity_id.removeprefix("todo.")
+    )
+    filename = build_export_filename(friendly_name, payload["exportedAt"])
+    return payload, filename
+
+
+class CartSmartExportView(HomeAssistantView):
+    """Authenticated HTTP endpoint returning a CartSmart Android JSON backup download."""
+
+    url = EXPORT_URL
+    name = "api:cartsmart:export"
+    requires_auth = True
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Serve the current list as a downloadable CartSmart Android JSON file."""
+        hass: HomeAssistant = request.app["hass"]
+        runtime = _get_runtime(hass)
+        entity_id = request.query.get(CONF_ENTITY_ID) or runtime.default_entity
+        if not entity_id or not entity_id.startswith("todo."):
+            return web.json_response(
+                {"error": "Invalid to-do entity_id"},
+                status=400,
+            )
+
+        include_history = request.query.get("include_history", "1").lower() not in (
+            "0",
+            "false",
+            "no",
+        )
+        include_metadata = request.query.get("include_metadata", "1").lower() not in (
+            "0",
+            "false",
+            "no",
+        )
+
+        result = await _async_build_android_export(
+            hass,
+            entity_id,
+            include_history=include_history,
+            include_metadata=include_metadata,
+        )
+        if result is None:
+            return web.json_response(
+                {"error": f"Could not read to-do list '{entity_id}'"},
+                status=404,
+            )
+
+        payload, filename = result
+        body = json.dumps(payload, ensure_ascii=False, indent=2)
+        return web.Response(
+            text=body,
+            content_type="application/json",
+            charset="utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the HA CartSmart component (storage, static frontend, WS & services)."""
     primary_store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
@@ -159,6 +273,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, card_path, cache_headers=True)]
     )
+    hass.http.register_view(CartSmartExportView())
 
     integration = await async_get_integration(hass, DOMAIN)
     add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
@@ -192,6 +307,34 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             runtime.store.schedule_save()
             _notify_frontend(hass)
 
+    async def handle_export_android_service(call: ServiceCall) -> ServiceResponse:
+        runtime = _get_runtime(hass)
+        entity_id = call.data.get(CONF_ENTITY_ID, runtime.default_entity)
+        include_history = bool(call.data.get("include_history", True))
+        include_metadata = bool(call.data.get("include_metadata", True))
+
+        result = await _async_build_android_export(
+            hass,
+            entity_id,
+            include_history=include_history,
+            include_metadata=include_metadata,
+        )
+        if result is None:
+            raise HomeAssistantError(f"Could not read to-do list '{entity_id}'")
+
+        payload, _ = result
+        output_path = call.data.get("output_path")
+        if isinstance(output_path, str) and output_path.strip():
+            cleaned_path = output_path.strip()
+            if not hass.config.is_allowed_path(cleaned_path):
+                raise HomeAssistantError(
+                    f"Access to path '{cleaned_path}' is not allowed in Home Assistant configuration"
+                )
+            content = json.dumps(payload, ensure_ascii=False, indent=2)
+            await hass.async_add_executor_job(_write_export_file, cleaned_path, content)
+
+        return payload
+
     if not hass.services.has_service(DOMAIN, SERVICE_CHECKOUT):
         hass.services.async_register(
             DOMAIN,
@@ -205,6 +348,14 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             SERVICE_CLEAR_CART,
             handle_clear_cart_service,
             schema=SERVICE_ENTITY_SCHEMA,
+        )
+    if not hass.services.has_service(DOMAIN, SERVICE_EXPORT_ANDROID):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_EXPORT_ANDROID,
+            handle_export_android_service,
+            schema=SERVICE_EXPORT_ANDROID_SCHEMA,
+            supports_response=SupportsResponse.OPTIONAL,
         )
 
     return True
@@ -292,7 +443,10 @@ def ws_subscribe(
     @callback
     def send_update() -> None:
         runtime = _get_runtime(hass)
-        payload = runtime.store.as_payload(default_entity=runtime.default_entity)
+        payload = runtime.store.as_payload(
+            default_entity=runtime.default_entity,
+            export_url=EXPORT_URL,
+        )
         connection.send_message(websocket_api.event_message(msg["id"], payload))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(

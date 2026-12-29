@@ -48,7 +48,8 @@
 - **Full category & store route manager** — reorder aisles via **Drag & Drop** or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
 - **Shopping cart & checkout with Undo** — progress bar, collapsible aisles, touch-friendly rows, "Clear cart", and "Complete shopping trip" with a 6-second **Undo** toast
 - **Visual Lovelace Card Editor & Sections support** — configure every card option directly in the Home Assistant UI (`cartsmart-card-editor`) with native Sections grid layout (`getGridOptions`)
-- **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart_item_added` event, and push notification blueprint with optional sender exclusion
+- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) directly from the card header or via `cartsmart.export_android`
+- **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event, and push notification blueprint with optional sender exclusion
 
 ---
 
@@ -121,6 +122,7 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 | **Sort items inside an aisle** | Drag the `⋮⋮` handle |
 | **Collapse / expand an aisle** | Tap the category header |
 | **Reorder store route & edit categories** | Tap the route icon in the top-right header: drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
+| **Export for CartSmart Android** | Tap the download icon in the top-right header, optionally include history and store route/categories, then download, share, or copy the JSON file — import in CartSmart Android under **Settings → Offline-Sync & Backup** |
 | **Re-add a previously bought item** | Tap any chip under **Schon mal gekauft** (tap **Alle** to expand beyond 10 items) |
 
 ### Duplicate & Quantity Handling
@@ -190,9 +192,10 @@ actions:
       message: "Neu auf der Liste: {{ trigger.event.data.item }} ({{ trigger.event.data.open }} offen)"
 ```
 
-### Services (`cartsmart.checkout` & `cartsmart.clear_cart`)
+### Services (`cartsmart.checkout`, `cartsmart.clear_cart` & `cartsmart.export_android`)
 - **`cartsmart.checkout`**: marks all items currently in the cart as completed and clears their cart status (optional `entity_id`, defaults to the configured list).
 - **`cartsmart.clear_cart`**: clears "in cart" marks without completing items (optional `entity_id`).
+- **`cartsmart.export_android`**: generates a CartSmart Android v1 JSON backup for the current list, optionally returns it as service response data, and writes it to disk when `output_path` is provided (optional `entity_id`, `include_history`, `include_metadata`, `output_path`).
 
 #### Example: Auto-checkout when leaving the supermarket
 ```yaml
@@ -229,7 +232,8 @@ actions:
 |---|---|
 | `custom_components/cartsmart/const.py` | Shared domain, event, service, and storage constants |
 | `custom_components/cartsmart/store.py` | Validated, normalized metadata store (`.storage/cartsmart`) |
-| `custom_components/cartsmart/__init__.py` | Integration setup, static card serving, list watcher, WebSocket API, HA services |
+| `custom_components/cartsmart/backup.py` | Converter producing CartSmart Android v1 JSON backups |
+| `custom_components/cartsmart/__init__.py` | Integration setup, static card serving, export HTTP endpoint (`/api/cartsmart/export`), list watcher, WebSocket API, HA services |
 | `custom_components/cartsmart/config_flow.py` | Setup wizard and options flow |
 | `custom_components/cartsmart/services.yaml` | Service schemas for Home Assistant Actions UI |
 | `custom_components/cartsmart/frontend/card.js` | Zero-dependency Web Components (`cartsmart-card`, `cartsmart-card-editor`) and German classifier |
@@ -238,8 +242,9 @@ actions:
 ### Storage & WebSocket API
 - Items (`summary`, `description`, `status`, order) stay in your Home Assistant `todo` entity.
 - Extra metadata (`cart`, `learned`, `order`, `custom`, `edits`) is stored in `.storage/cartsmart`.
+- **HTTP endpoint**: `GET /api/cartsmart/export` (authenticated / signed) downloads the current list as a CartSmart Android v1 JSON file.
 - **WebSocket commands**:
-  - `cartsmart/subscribe` — streams metadata snapshots including `default_entity`
+  - `cartsmart/subscribe` — streams metadata snapshots including `default_entity` and `export_url`
   - `cartsmart/update` — supports `cart`, `clear_cart`, `learned` (`null` to unlearn), `order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
   - `cartsmart/checkout` & `cartsmart/undo_checkout` — server-side batch completion and undo
 

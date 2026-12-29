@@ -72,6 +72,28 @@
           "description": "Optional to-do list entity. Leave empty to clear cart marks across all lists."
         }
       }
+    },
+    "export_android": {
+      "name": "Export for CartSmart Android",
+      "description": "Builds a CartSmart Android v1 JSON backup for the current shopping list, optionally saves it to disk, and returns the backup payload.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do list",
+          "description": "Optional to-do list entity. Leave empty to use the list configured in the HA CartSmart integration."
+        },
+        "include_history": {
+          "name": "Include history",
+          "description": "Include completed items for the 'Previously bought' suggestions in CartSmart Android."
+        },
+        "include_metadata": {
+          "name": "Include store route and categories",
+          "description": "Include store route order, custom and edited categories, and learned category assignments."
+        },
+        "output_path": {
+          "name": "Output file path",
+          "description": "Optional allowed file path (for example /config/www/cartsmart-backup.json) where the JSON file will be written."
+        }
+      }
     }
   }
 }

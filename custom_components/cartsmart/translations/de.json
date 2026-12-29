@@ -72,6 +72,28 @@
           "description": "Optionale To-do-Liste. Leer lassen, um die Wagen-Markierungen aller Listen zurückzusetzen."
         }
       }
+    },
+    "export_android": {
+      "name": "Für CartSmart Android exportieren",
+      "description": "Erstellt eine importierbare CartSmart-Android-JSON-Datei (v1) aus der aktuellen Einkaufsliste, speichert sie optional als Datei und gibt die Daten zurück.",
+      "fields": {
+        "entity_id": {
+          "name": "To-do-Liste",
+          "description": "Optionale To-do-Liste. Leer lassen, um die in HA CartSmart konfigurierte Liste zu verwenden."
+        },
+        "include_history": {
+          "name": "Verlauf einschließen",
+          "description": "Erledigte Artikel für Vorschläge und „Schon mal gekauft“ in CartSmart Android mit exportieren."
+        },
+        "include_metadata": {
+          "name": "Ladenweg & Kategorien einschließen",
+          "description": "Ladenweg-Reihenfolge, eigene und bearbeitete Kategorien sowie gelernte Zuordnungen mit exportieren."
+        },
+        "output_path": {
+          "name": "Zielpfad für Datei",
+          "description": "Optionaler erlaubter Dateipfad (z. B. /config/www/cartsmart-backup.json), unter dem die JSON-Datei gespeichert wird."
+        }
+      }
     }
   }
 }
