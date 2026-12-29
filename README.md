@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Smart Shopping Lists for Home Assistant</strong><br>
-  Automatic categories, store route ordering, shopping cart mode, and visual card editor — built on top of a standard Home Assistant <code>todo</code> list so Assist, voice assistants, and automations keep working.
+  Multiple lists, automatic categories, store route ordering, status filter bar, shopping cart mode, and visual card editor — built on top of standard Home Assistant <code>todo</code> lists so Assist, voice assistants, and automations keep working.
 </p>
 
 <p align="center">
@@ -41,16 +41,18 @@
 ---
 
 ## Features
-- **Multiple lists backed by HA to-do lists** — create, rename, icon-customize, reorder, switch, and delete multiple shopping lists directly in the card; each new list automatically creates a dedicated Home Assistant `local_todo` list in the background (existing `todo.*` lists can also be linked)
+- **Multiple lists backed by HA to-do lists** — create, rename, icon-customize, reorder, switch via tab bar, and delete multiple shopping lists directly in the card; each new list automatically creates a dedicated Home Assistant `local_todo` list in the background (existing `todo.*` lists can also be linked)
+- **Frosted-glass Light & Dark design** — floating translucent cards, gradient progress bar, vertical category color bars, smart product emoji tiles, and trailing quantity pills — with automatic content-hash cache-busting on updates
 - **Local automatic categorization** — 17 built-in categories with icons, colors, and a comprehensive German grocery dictionary (100% local, no cloud or AI)
 - **Live category preview & autocomplete** — see the matched category while typing, override it with one tap before adding, or pick from previously bought suggestions
 - **Smart quantity badges & item notes** — leading and trailing quantities (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) render as clean badges; optional notes sync via the standard `todo` item `description`
 - **Self-learning assignments** — manual category choices are remembered automatically across devices and can be reset back to auto-detection anytime
-- **Full category & store route manager** — reorder aisles via **Drag & Drop** or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
+- **Status filter bar & persistent view state** — filter between **Alle**, **Offen**, and **Abgehakt**; the selected filter, collapsed aisles, and active list are remembered across page reloads (`localStorage`)
+- **Full category & store route manager** — reorder aisles and items via **press-and-hold drag** (`350 ms` on the `⋮⋮` handle to prevent accidental drags while scrolling) or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
 - **Shopping cart & checkout with Undo** — progress bar, collapsible aisles, touch-friendly rows, "Clear cart", and "Complete shopping trip" with a 6-second **Undo** toast
 - **Visual Lovelace Card Editor & Sections support** — configure every card option directly in the Home Assistant UI (`cartsmart-card-editor`) with native Sections grid layout (`getGridOptions`)
-- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
-- **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event, and push notification blueprint with optional sender exclusion
+- **Export for CartSmart Android** — export any list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file (v1) for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
+- **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event (across all managed lists), and push notification blueprint with optional sender exclusion
 
 ---
 
@@ -58,7 +60,7 @@
 
 ### Prerequisites
 - A recent Home Assistant version (2024.10+ recommended)
-- No pre-existing to-do list is required — HA CartSmart can create one via **Local To-do** during setup
+- No pre-existing to-do list is required — HA CartSmart can create one via **Local To-do** during setup (and any additional lists directly inside the card)
 
 ### Option 1: HACS (Recommended)
 
@@ -78,11 +80,11 @@ Copy `custom_components/cartsmart` into your `/config/custom_components/` direct
 
 1. Go to **Settings → Devices & services → Add integration → HA CartSmart**
 2. Choose **Create a new list** (creates a Local To-do list, suggested name `Einkaufsliste`) or **Use an existing list**
-3. You can switch the linked list anytime via **Configure** on the integration card
+3. You can change the default list anytime via **Configure** on the integration card, and create or link additional lists directly in the dashboard card's List Manager
 4. Reload your browser — the Lovelace card is registered automatically (no manual dashboard resource needed)
 
-### Updating from v1.x
-Download v2.0.0 in HACS, restart Home Assistant, and reload your browser (in the Companion App, clear the frontend cache if needed). All existing data in `.storage/cartsmart` (cart state, learned items, store route, custom categories, and edits) is migrated automatically.
+### Updating
+Download the new version in HACS and restart Home Assistant. Starting with v2.1.1, `card.js` is served with an automatic content-hash query string (`?v=<version>-<hash>`) so browsers and the Companion App pick up frontend updates immediately (reset the Companion App frontend cache only if needed). All existing data in `.storage/cartsmart` (cart state, learned items, store route, custom categories, edits, and lists) is preserved and automatically migrated from v1.x.
 
 ---
 
@@ -95,18 +97,18 @@ type: custom:cartsmart-card
 entity: todo.einkaufsliste
 ```
 
-If `entity` is omitted, the card automatically uses the list configured in the HA CartSmart integration.
+If `entity` is omitted, the card automatically uses the default list configured in the HA CartSmart integration. While `show_lists` is enabled (default), you can switch between all managed lists right in the card; set `show_lists: false` to pin a card to a single fixed `entity`.
 
 <p align="center">
-  <img src="docs/images/manager-editor.png" alt="Store Route Manager and Visual Card Editor" width="880">
+  <img src="docs/images/manager-editor.png" alt="List Manager, Store Route, and Visual Card Editor" width="880">
 </p>
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `entity` | `string` | Integration list | Home Assistant `todo.*` entity |
-| `title` | `string` | Entity friendly name | Optional custom header title |
+| `entity` | `string` | Integration list | Default Home Assistant `todo.*` entity for this card |
+| `title` | `string` | Entity friendly name | Optional custom header title (when showing a single list or `show_lists: false`) |
 | `show_header` | `boolean` | `true` | Show header, open/in-cart count badges, progress bar, and header action buttons |
-| `show_lists` | `boolean` | `true` | Show multi-list switcher bar and list manager (create/manage/switch lists) |
+| `show_lists` | `boolean` | `true` | Show multi-list switcher bar and list manager (create, manage & switch lists) |
 | `show_history` | `boolean` | `true` | Show the "Schon mal gekauft" (previously bought) quick-add section |
 | `tap_row_to_check` | `boolean` | `true` | Tap anywhere on a row to toggle its "in cart" status |
 | `compact` | `boolean` | `false` | Reduce row spacing for dense dashboards |
@@ -121,18 +123,18 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 | **Put in / remove from cart** | Tap the item row or its circular check button |
 | **Complete shopping trip** | Tap **Einkauf abschließen** below the list — a toast lets you undo for 6 seconds. Tap **Leeren** to clear cart marks without completing |
 | **Edit item, note, or category** | Tap the pencil icon (`✎`) to open the edit dialog — rename, add a note (e.g. `Bio 3,5 %`), switch category, reset a learned category, or delete |
-| **Sort items inside an aisle** | Press and hold the `⋮⋮` handle, then drag |
+| **Sort items inside an aisle** | Press and hold (`350 ms`) the `⋮⋮` handle, then drag |
 | **Filter by status** | Switch between **Alle**, **Offen**, and **Abgehakt** in the filter bar — remembered per list across reloads |
 | **Collapse / expand an aisle** | Tap the category header — remembered per list across reloads |
-| **Create & manage multiple lists** | Tap the lists icon in the top-right header: create new lists with custom icons (automatically creates a dedicated HA `local_todo` list), link existing `todo.*` lists, rename, reorder, or delete; when multiple lists exist, a tab bar lets you switch with one tap |
-| **Reorder store route & edit categories** | Tap the route icon in the top-right header: drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
+| **Create & manage multiple lists** | Tap the lists icon in the top-right header: create new lists with custom icons (automatically creates a dedicated HA `local_todo` list), link existing `todo.*` lists, rename (synced to HA), reorder via `▲`/`▼`, or delete (optionally deleting the local HA list too); with 2+ lists, a tab bar lets you switch with one tap |
+| **Reorder store route & edit categories** | Tap the route icon in the top-right header: press-and-hold drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
 | **Re-add a previously bought item** | Tap any chip under **Schon mal gekauft** (tap **Alle** to expand beyond 10 items) |
 
 ### Duplicate & Quantity Handling
 Items with the same normalized name (e.g. `Milch`, `2 l Milch`, `Milch 2x`, `2 Becher Sahne`) are recognized as the same product:
 - Re-adding a completed item reactivates it with the new text/quantity.
 - Adding an already-open item with a new quantity updates it in place and highlights the row.
-- Learned categories, store route, and cart state are shared across all household users and devices.
+- Learned categories, store route, managed lists, and cart state are shared across all household users and devices.
 
 ---
 
@@ -152,7 +154,7 @@ HA CartSmart ships with 17 built-in categories:
 
 ## Voice Control (Assist)
 
-Because items live in a standard Home Assistant `todo` list, Home Assistant Assist and voice integrations work out of the box (e.g. *"Füge 2 Liter Milch zur Einkaufsliste hinzu"*). Newly added items immediately appear in the right category and trigger `cartsmart_item_added`.
+Because every CartSmart list is backed by a standard Home Assistant `todo` entity, Home Assistant Assist and voice integrations work out of the box across all your lists (e.g. *"Füge 2 Liter Milch zur Einkaufsliste hinzu"*). Newly added items immediately appear in the right category and trigger `cartsmart_item_added` for that list.
 
 ---
 
@@ -167,17 +169,17 @@ HACS does not install blueprints automatically. Click the button above or import
 `https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml`
 
 **Blueprint inputs:**
-- **Einkaufsliste**: must match the list configured in HA CartSmart
+- **Einkaufsliste**: any to-do list managed by HA CartSmart (the default list or any list created/linked via the List Manager)
 - **Handys**: Companion App devices (`notify.mobile_app_<device_name>` is derived from the device name — if a phone was renamed after setup, verify the action name under **Developer tools → Actions**)
 - **Absender nicht benachrichtigen** *(default: on)*: skips devices linked to the `person` who added the item
 - **Titel** & **Ziel beim Antippen**: notification title and dashboard path (e.g. `/lovelace/einkauf`)
 
 ### Event: `cartsmart_item_added`
-Fired whenever new items are added or completed items are reactivated on the monitored list.
+Fired automatically for **all** lists managed by HA CartSmart whenever new items are added or completed items are reactivated.
 
 | Field | Type | Description |
 |---|---|---|
-| `entity_id` | `string` | Monitored to-do list |
+| `entity_id` | `string` | Affected to-do list |
 | `item` | `string` | Newly open items, comma-separated |
 | `items` | `list[string]` | Individual newly open item names |
 | `open` | `int` | Total count of open items |
@@ -196,9 +198,9 @@ actions:
 ```
 
 ### Services (`cartsmart.checkout`, `cartsmart.clear_cart` & `cartsmart.export_android`)
-- **`cartsmart.checkout`**: marks all items currently in the cart as completed and clears their cart status (optional `entity_id`, defaults to the configured list).
-- **`cartsmart.clear_cart`**: clears "in cart" marks without completing items (optional `entity_id`).
-- **`cartsmart.export_android`**: generates a CartSmart Android v1 JSON backup for the current list, optionally returns it as service response data, and writes it to disk when `output_path` is provided (optional `entity_id`, `include_history`, `include_metadata`, `output_path`).
+- **`cartsmart.checkout`**: marks all items currently in the cart as completed and clears their cart status (optional `entity_id`, defaults to the configured default list).
+- **`cartsmart.clear_cart`**: clears "in cart" marks without completing items (optional `entity_id`; omit to clear marks across all lists).
+- **`cartsmart.export_android`**: generates a CartSmart Android v1 JSON backup for the chosen list, optionally returns it as service response data, and writes it to disk when `output_path` is provided (optional `entity_id`, `include_history`, `include_metadata`, `output_path`).
 
 #### Example: Auto-checkout when leaving the supermarket
 ```yaml
@@ -220,12 +222,12 @@ actions:
 
 | Problem | Solution |
 |---|---|
-| `Custom element doesn't exist: cartsmart-card` | Ensure the **HA CartSmart** integration is added under **Devices & services**, restart Home Assistant, and hard-reload the browser |
-| Old card version after update | Reload the browser; in the Companion App go to **Settings → Companion App → Debugging → Reset frontend cache** |
-| No push notifications | Check that the integration and blueprint point to the same `todo.*` list; if testing with your own phone, temporarily disable **Absender nicht benachrichtigen** |
+| `Custom element doesn't exist: cartsmart-card` | Ensure the **HA CartSmart** integration is added under **Devices & services**, restart Home Assistant, and reload the browser |
+| Old card version after update | Restart Home Assistant after updating via HACS (automatic cache-busting applies from v2.1.1); if the Companion App still caches an older asset, go to **Settings → Companion App → Debugging → Reset frontend cache** |
+| No push notifications | Check that the `todo.*` list selected in the blueprint is managed by CartSmart (default list or added in the List Manager); if testing with your own phone, temporarily disable **Absender nicht benachrichtigen** |
 | Phone doesn't receive blueprint push | Verify the actual service name (`notify.mobile_app_...`) under **Developer tools → Actions** if the device was renamed after onboarding |
 | Item landed in the wrong category | Tap `✎`, select the desired category, and save — CartSmart remembers it for future trips |
-| Card shows "Liste konnte nicht geladen werden" | Open the visual card editor and select an existing `todo.*` list (or leave it on the integration default) |
+| Card shows "Liste konnte nicht geladen werden" | Switch to an existing list in the List Manager or select a valid `todo.*` entity in the visual card editor |
 
 ---
 
@@ -234,21 +236,30 @@ actions:
 | File | Responsibility |
 |---|---|
 | `custom_components/cartsmart/const.py` | Shared domain, event, service, and storage constants |
-| `custom_components/cartsmart/store.py` | Validated, normalized metadata store (`.storage/cartsmart`) |
+| `custom_components/cartsmart/store.py` | Validated, normalized metadata store (`.storage/cartsmart`) including multi-list registry |
+| `custom_components/cartsmart/todo_lists.py` | Home Assistant helpers for creating, checking, renaming, and deleting `local_todo` lists |
 | `custom_components/cartsmart/backup.py` | Converter producing CartSmart Android v1 JSON backups |
-| `custom_components/cartsmart/__init__.py` | Integration setup, static card serving, export HTTP endpoint (`/api/cartsmart/export`), list watcher, WebSocket API, HA services |
+| `custom_components/cartsmart/__init__.py` | Integration setup, static card serving with content-hash cache-busting, export HTTP endpoint (`/api/cartsmart/export`), multi-list watcher, WebSocket API, HA services |
 | `custom_components/cartsmart/config_flow.py` | Setup wizard and options flow |
 | `custom_components/cartsmart/services.yaml` | Service schemas for Home Assistant Actions UI |
-| `custom_components/cartsmart/frontend/card.js` | Zero-dependency Web Components (`cartsmart-card`, `cartsmart-card-editor`) and German classifier |
+| `custom_components/cartsmart/frontend/card.js` | Zero-dependency Web Components (`cartsmart-card`, `cartsmart-card-editor`), frosted-glass UI, multi-list UI, and German classifier |
 | `blueprints/automation/cartsmart/benachrichtigung.yaml` | Companion App notification blueprint |
 
-### Storage & WebSocket API
-- Items (`summary`, `description`, `status`, order) stay in your Home Assistant `todo` entity.
-- Extra metadata (`cart`, `learned`, `order`, `custom`, `edits`) is stored in `.storage/cartsmart`.
-- **HTTP endpoint**: `GET /api/cartsmart/export` (authenticated / signed) downloads the current list as a CartSmart Android v1 JSON file.
+### Storage, `localStorage` & WebSocket API
+- **Items** (`summary`, `description`, `status`, order) stay in each Home Assistant `todo` entity.
+- **Shared metadata** (`cart`, `learned`, `order`, `custom`, `edits`, `lists`) is stored in `.storage/cartsmart`.
+- **Per-device view state** (`localStorage`):
+  - `cartsmart:active_list:<base>` — last selected list per card
+  - `cartsmart:collapsed:<entity_id>` — collapsed categories per list
+  - `cartsmart:filter:<entity_id>` — active status filter (`all` / `open` / `cart`) per list
+- **HTTP endpoint**: `GET /api/cartsmart/export` (authenticated / signed) downloads the requested list (`?entity_id=...`) as a CartSmart Android v1 JSON file.
 - **WebSocket commands**:
-  - `cartsmart/subscribe` — streams metadata snapshots including `default_entity` and `export_url`
-  - `cartsmart/update` — supports `cart`, `clear_cart`, `learned` (`null` to unlearn), `order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
+  - `cartsmart/subscribe` — streams metadata snapshots including `lists`, `default_entity`, and `export_url`
+  - `cartsmart/update` — supports `cart`, `clear_cart`, `learned` (`null` to unlearn), `order`, `lists_order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
+  - `cartsmart/create_list` — creates a new Home Assistant `local_todo` list in the background and registers it in CartSmart
+  - `cartsmart/add_list` — links an existing Home Assistant `todo.*` list into CartSmart
+  - `cartsmart/update_list` — updates a list's name (synced to HA) and icon
+  - `cartsmart/delete_list` — removes a list from CartSmart and optionally deletes its underlying `local_todo` list when `delete_ha_list: true`
   - `cartsmart/checkout` & `cartsmart/undo_checkout` — server-side batch completion and undo
 
 ### Adding Keywords & Running Tests
