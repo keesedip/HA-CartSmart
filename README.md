@@ -48,7 +48,7 @@
 - **Full category & store route manager** — reorder aisles via **Drag & Drop** or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
 - **Shopping cart & checkout with Undo** — progress bar, collapsible aisles, touch-friendly rows, "Clear cart", and "Complete shopping trip" with a 6-second **Undo** toast
 - **Visual Lovelace Card Editor & Sections support** — configure every card option directly in the Home Assistant UI (`cartsmart-card-editor`) with native Sections grid layout (`getGridOptions`)
-- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) directly from the card header or via `cartsmart.export_android`
+- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
 - **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event, and push notification blueprint with optional sender exclusion
 
 ---
@@ -123,7 +123,6 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 | **Filter by status** | Switch between **Alle**, **Offen**, and **Abgehakt** in the filter bar — remembered per list across reloads |
 | **Collapse / expand an aisle** | Tap the category header — remembered per list across reloads |
 | **Reorder store route & edit categories** | Tap the route icon in the top-right header: drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
-| **Export for CartSmart Android** | Tap the download icon in the top-right header, optionally include history and store route/categories, then download, share, or copy the JSON file — import in CartSmart Android under **Settings → Offline-Sync & Backup** |
 | **Re-add a previously bought item** | Tap any chip under **Schon mal gekauft** (tap **Alle** to expand beyond 10 items) |
 
 ### Duplicate & Quantity Handling

@@ -48,7 +48,7 @@
 - **Komplette Ladenweg- & Kategorieverwaltung** — Kategorien per **Drag & Drop** oder `▲`/`▼` sortieren, eigene Kategorien mit 18 Farben & Emoji-Auswahl anlegen, Standardkategorien bearbeiten, ausblenden, wiederherstellen oder zurücksetzen
 - **Einkaufswagen & Abschluss mit Rückgängig** — Fortschrittsbalken, einklappbare Kategorien, daumenfreundliche Zeilen, „Leeren“-Taste und „Einkauf abschließen“ mit 6-Sekunden-**Rückgängig**-Toast
 - **Visueller Karten-Editor & Sections-Layout** — alle Kartenoptionen direkt in der Home-Assistant-Oberfläche konfigurierbar (`cartsmart-card-editor`) inkl. nativer Grid-Unterstützung (`getGridOptions`)
-- **Export für CartSmart Android** — aktuelle Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen mit einem Tipp als importierbare JSON-Datei für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) herunterladen, teilen oder per Aktion `cartsmart.export_android` erstellen
+- **Export für CartSmart Android** — aktuelle Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen als importierbare JSON-Datei für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) per Aktion `cartsmart.export_android` oder Endpunkt `/api/cartsmart/export` erstellen
 - **Home-Assistant-Dienste, Events & Blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, Ereignis `cartsmart_item_added` und Push-Blueprint mit optionalem Ausschluss des Absenders
 
 ---
@@ -123,7 +123,6 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **Nach Status filtern** | Über die Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** wechseln — die Auswahl bleibt pro Liste gespeichert |
 | **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen — der Zustand bleibt beim Neuladen pro Liste gespeichert |
 | **Ladenweg & Kategorien verwalten** | Listen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
-| **Für CartSmart Android exportieren** | Download-Symbol oben rechts antippen, optional Verlauf sowie Ladenweg/Kategorien auswählen und JSON-Datei herunterladen, teilen oder kopieren — in CartSmart Android unter **Einstellungen → Offline-Sync & Backup** importieren |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |
 
 ### Duplikate & Mengenangaben

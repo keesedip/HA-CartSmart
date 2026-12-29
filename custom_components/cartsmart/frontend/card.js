@@ -2279,7 +2279,6 @@ class CartSmartCard extends BaseHTMLElement {
             </div>
             <div class="header-actions">
               <button type="button" class="icon-btn" id="route-btn" data-action="toggle-route" title="Ladenweg & Kategorien" aria-label="Ladenweg & Kategorien">${SVG.route}</button>
-              <button type="button" class="icon-btn" id="export-btn" data-action="open-export" title="Für CartSmart Android exportieren" aria-label="Für CartSmart Android exportieren">${SVG.download}</button>
             </div>
           </div>
           <div class="progress-track" id="progress-track" hidden>
@@ -3314,8 +3313,6 @@ class CartSmartCard extends BaseHTMLElement {
       fill.style.width = "0%";
     }
 
-    const exportBtn = root.getElementById("export-btn");
-    if (exportBtn) exportBtn.classList.toggle("active", this._exportModalOpen);
     const routeBtn = root.getElementById("route-btn");
     routeBtn.classList.toggle("active", this._routeMode);
     root.getElementById("composer").hidden = this._routeMode;
@@ -3915,7 +3912,7 @@ class CartSmartCardEditor extends BaseHTMLElement {
         <label class="toggle">
           <span class="toggle-text">
             <span>Kopfzeile &amp; Fortschrittsbalken anzeigen</span>
-            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler, Export- und Ladenweg-Taste.</span>
+            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler und Ladenweg-Taste.</span>
           </span>
           <input id="ed-header" type="checkbox" ${this._config.show_header !== false ? "checked" : ""}>
         </label>

@@ -4,6 +4,7 @@
 - **Filter „Alle / Offen / Abgehakt“**: Über die Filterleiste lassen sich wahlweise alle Artikel, nur noch offene oder nur bereits abgehakte Artikel anzeigen — die Auswahl bleibt pro Liste beim Neuladen gespeichert (`localStorage`)
 - **Gedrückt halten zum Sortieren**: Artikel und Kategorien müssen am Verschiebe-Griff (`⋮⋮`) erst kurz gedrückt gehalten werden (`350 ms`), bevor der Drag-Modus startet — verhindert versehentliches Verschieben beim Scrollen auf dem Smartphone
 - **Gemerkter Ein-/Ausklapp-Zustand**: Eingeklappte Kategorien werden je Liste im Browser/App-Speicher (`localStorage`) gespeichert und bleiben beim Neuladen der Seite erhalten
+- **Export-/Backup-Button aus der Kopfzeile entfernt**: Der Download-Button in der Karte wurde für eine aufgeräumtere Oberfläche entfernt (der Dienst `cartsmart.export_android` und `/api/cartsmart/export` bleiben weiterhin verfügbar)
 - **Automatisches Cache-Busting**: `card.js` wird beim Laden automatisch mit einem kurzen Content-Hash versehen (`?v=<version>-<hash>`), sodass Browser und Companion App Design-Updates sofort ohne manuelles Cache-Leeren übernehmen
 
 ## 2.1.0
