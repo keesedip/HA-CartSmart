@@ -5,6 +5,8 @@
 
 const FALLBACK_CATEGORY = "Sonstiges";
 const DEFAULT_ENTITY = "todo.einkaufsliste";
+const DRAG_HOLD_MS = 350;
+const DRAG_CANCEL_PX = 10;
 
 const DEFAULT_CATEGORIES = [
   {
@@ -1276,20 +1278,36 @@ select:focus-visible {
 .grip {
   width: 28px;
   height: 32px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--cs-muted);
   opacity: 0.55;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
   flex-shrink: 0;
 }
 
 .grip svg { width: 18px; height: 18px; }
 .grip:hover { opacity: 1; }
-.grip:active { cursor: grabbing; }
+.grip.holding {
+  opacity: 1;
+  color: var(--cs-accent);
+  background: color-mix(in srgb, var(--cs-accent) 16%, transparent);
+  transform: scale(1.08);
+}
+.item.dragging .grip,
+.route-row.dragging .grip {
+  touch-action: none;
+  cursor: grabbing;
+  opacity: 1;
+  color: var(--cs-accent);
+}
 
 /* Empty state */
 .empty-state {
@@ -1780,6 +1798,8 @@ class CartSmartCard extends BaseHTMLElement {
     this._collapsed = new Set();
     this._showAllHistory = false;
     this._dragging = false;
+    this._cancelPendingDrag = null;
+    this._suppressNextClick = false;
     this._editingItem = null;
     this._exportModalOpen = false;
     this._exportIncludeHistory = true;
@@ -1862,6 +1882,7 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   disconnectedCallback() {
+    this._cancelPendingDrag?.();
     this._unsubscribeAll();
     if (this._toastTimer) {
       clearTimeout(this._toastTimer);
@@ -2694,6 +2715,10 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   async _handleClick(e) {
+    if (this._suppressNextClick) {
+      this._suppressNextClick = false;
+      return;
+    }
     const actionEl = e.target.closest("[data-action]");
     if (!actionEl) {
       // Optional row-tap to toggle cart
@@ -2904,26 +2929,89 @@ class CartSmartCard extends BaseHTMLElement {
   _handlePointerDrag(e) {
     const grip = e.target.closest(".grip");
     if (!grip || this._dragging) return;
-    e.preventDefault();
+    if (e.pointerType === "mouse" && e.button !== 0) return;
 
     const dragType = grip.dataset.dragType;
     const row = grip.closest(dragType === "category" ? ".route-row" : ".item");
     if (!row) return;
     const container = row.parentNode;
+    if (!container) return;
 
-    this._dragging = true;
-    row.classList.add("dragging");
-    if (grip.setPointerCapture) {
-      try {
-        grip.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore capture failure on synthetic events
-      }
-    }
+    this._cancelPendingDrag?.();
 
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
     const rowSelector = dragType === "category" ? ".route-row" : ".item";
 
+    let holdTimer = null;
+    let dragActive = false;
+    let initialPrevSibling = null;
+
+    const onContextMenu = (ev) => {
+      ev.preventDefault();
+    };
+
+    const onTouchMove = (ev) => {
+      if (dragActive) {
+        ev.preventDefault();
+      }
+    };
+
+    const cleanup = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("touchmove", onTouchMove);
+      grip.removeEventListener("contextmenu", onContextMenu);
+      grip.classList.remove("holding");
+      row.classList.remove("dragging");
+      if (this._cancelPendingDrag === cancelBeforeDrag) {
+        this._cancelPendingDrag = null;
+      }
+    };
+
+    const cancelBeforeDrag = () => {
+      cleanup();
+      this._dragging = false;
+    };
+
+    const activateDrag = () => {
+      holdTimer = null;
+      dragActive = true;
+      this._dragging = true;
+      initialPrevSibling = row.previousElementSibling;
+      grip.classList.remove("holding");
+      row.classList.add("dragging");
+      try {
+        navigator?.vibrate?.(15);
+      } catch {
+        // Ignore unsupported vibration API
+      }
+      if (grip.setPointerCapture) {
+        try {
+          grip.setPointerCapture(pointerId);
+        } catch {
+          // Ignore capture failure on synthetic events
+        }
+      }
+      window.addEventListener("touchmove", onTouchMove, { passive: false });
+    };
+
     const onMove = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+
+      if (!dragActive) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > DRAG_CANCEL_PX) {
+          cancelBeforeDrag();
+        }
+        return;
+      }
+
       for (const other of container.querySelectorAll(rowSelector)) {
         if (other === row) continue;
         if (dragType !== "category" && !other.querySelector(".grip")) continue;
@@ -2937,29 +3025,38 @@ class CartSmartCard extends BaseHTMLElement {
       }
     };
 
-    const onEnd = async () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onEnd);
-      window.removeEventListener("pointercancel", onEnd);
-      row.classList.remove("dragging");
+    const onEnd = async (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      const wasActive = dragActive;
+      cleanup();
 
+      if (!wasActive) return;
+
+      this._suppressNextClick = true;
+      setTimeout(() => {
+        this._suppressNextClick = false;
+      }, 120);
+
+      const orderChanged = row.previousElementSibling !== initialPrevSibling;
       try {
-        if (dragType === "category") {
-          const nextOrder = [...container.querySelectorAll(".route-row")].map(
-            (el) => el.dataset.catId
-          );
-          await this._updateMeta({ order: nextOrder });
-        } else {
-          const msg = {
-            type: "todo/item/move",
-            entity_id: this._resolveEntity(),
-            uid: grip.dataset.uid,
-          };
-          const prevGrip = row.previousElementSibling?.querySelector(".grip");
-          if (prevGrip?.dataset?.uid) {
-            msg.previous_uid = prevGrip.dataset.uid;
+        if (orderChanged) {
+          if (dragType === "category") {
+            const nextOrder = [...container.querySelectorAll(".route-row")].map(
+              (el) => el.dataset.catId
+            );
+            await this._updateMeta({ order: nextOrder });
+          } else {
+            const msg = {
+              type: "todo/item/move",
+              entity_id: this._resolveEntity(),
+              uid: grip.dataset.uid,
+            };
+            const prevGrip = row.previousElementSibling?.querySelector(".grip");
+            if (prevGrip?.dataset?.uid) {
+              msg.previous_uid = prevGrip.dataset.uid;
+            }
+            await this._hass.callWS(msg);
           }
-          await this._hass.callWS(msg);
         }
       } catch (err) {
         this._showToast(`Sortieren fehlgeschlagen: ${err?.message || err}`);
@@ -2969,9 +3066,13 @@ class CartSmartCard extends BaseHTMLElement {
       }
     };
 
+    this._cancelPendingDrag = cancelBeforeDrag;
+    grip.classList.add("holding");
+    grip.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onEnd);
     window.addEventListener("pointercancel", onEnd);
+    holdTimer = setTimeout(activateDrag, DRAG_HOLD_MS);
   }
 
   _renderHeaderTitle() {
@@ -3100,7 +3201,7 @@ class CartSmartCard extends BaseHTMLElement {
                   </div>
                   ${note ? `<div class="item-note">${escapeHtml(note)}</div>` : ""}
                 </div>
-                ${inCart ? "" : `<span class="grip" data-drag-type="item" data-uid="${escapeHtml(item.uid)}" title="Ziehen zum Sortieren">${SVG.drag}</span>`}
+                ${inCart ? "" : `<span class="grip" data-drag-type="item" data-uid="${escapeHtml(item.uid)}" title="Gedrückt halten zum Sortieren">${SVG.drag}</span>`}
                 <button type="button" class="row-btn" data-action="edit-item" data-uid="${escapeHtml(item.uid)}" title="Bearbeiten" aria-label="Bearbeiten">${SVG.edit}</button>
               </div>
             `;
@@ -3183,7 +3284,7 @@ class CartSmartCard extends BaseHTMLElement {
         return `
           <div class="route-row" data-cat-id="${escapeHtml(catId)}" style="--cat-color:${escapeHtml(info.color)}">
             <span class="group-bar" aria-hidden="true"></span>
-            <span class="grip" data-drag-type="category" data-cat-id="${escapeHtml(catId)}" title="Ziehen zum Sortieren">${SVG.drag}</span>
+            <span class="grip" data-drag-type="category" data-cat-id="${escapeHtml(catId)}" title="Gedrückt halten zum Sortieren">${SVG.drag}</span>
             <span class="route-index">${index + 1}.</span>
             <span class="route-name">${escapeHtml(info.icon)} ${escapeHtml(info.name)}</span>
             <button type="button" class="row-btn" data-action="move-cat-up" data-id="${escapeHtml(catId)}" ${index === 0 ? "disabled style='opacity:.25'" : ""} title="Nach oben">${SVG.up}</button>
@@ -3214,7 +3315,7 @@ class CartSmartCard extends BaseHTMLElement {
       ${formHtml}
       ${confirmHtml}
       <div class="section-header">
-        <h4 class="section-title">Ladenweg (ziehen oder Pfeile nutzen)</h4>
+        <h4 class="section-title">Ladenweg (gedrückt halten &amp; ziehen oder Pfeile)</h4>
       </div>
       <div class="route-list">${routeRowsHtml}</div>
       ${hiddenHtml}
@@ -3633,6 +3734,8 @@ export {
   DEFAULT_CATEGORIES,
   COLOR_PALETTE,
   ICON_CHOICES,
+  DRAG_HOLD_MS,
+  DRAG_CANCEL_PX,
   parseQuantity,
   normalizeKey,
   guessCategory,

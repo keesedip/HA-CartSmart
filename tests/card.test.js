@@ -6,6 +6,8 @@ import {
   CartSmartCard,
   CartSmartCardEditor,
   DEFAULT_CATEGORIES,
+  DRAG_HOLD_MS,
+  DRAG_CANCEL_PX,
   getItemEmoji,
   buildAndroidBackup,
   buildExportFilename,
@@ -219,5 +221,107 @@ assert.equal(getItemEmoji("Vollkornbrot", "🥖"), "🥖");
 assert.equal(getItemEmoji("500g Hackfleisch", "🥩"), "🥩");
 assert.equal(getItemEmoji("2 l Milch", "🥛"), "🥛");
 assert.equal(getItemEmoji("Unbekanntes Spezialprodukt", "🏷️"), "🏷️");
+
+// 6. Test press-and-hold drag activation & scroll cancellation
+assert.ok(DRAG_HOLD_MS >= 250 && DRAG_HOLD_MS <= 600);
+assert.ok(DRAG_CANCEL_PX >= 5);
+
+{
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch(type, ev) {
+      for (const fn of [...(listeners.get(type) || [])]) fn(ev);
+    },
+  };
+
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      contains: (c) => set.has(c),
+    };
+  };
+
+  const makeMockRowAndGrip = (uid) => {
+    const grip = {
+      dataset: { dragType: "item", uid },
+      classList: makeClassList(),
+      addEventListener() {},
+      removeEventListener() {},
+      closest(sel) {
+        if (sel === ".grip") return grip;
+        if (sel === ".item") return row;
+        return null;
+      },
+    };
+    const row = {
+      classList: makeClassList(),
+      previousElementSibling: null,
+      parentNode: {
+        querySelectorAll: () => [row],
+        insertBefore() {},
+      },
+    };
+    return { row, grip };
+  };
+
+  const dragCard = new CartSmartCard();
+  dragCard._render = () => {};
+
+  // 6a. Short tap does not start dragging
+  const t1 = makeMockRowAndGrip("item-1");
+  dragCard._handlePointerDrag({
+    target: t1.grip,
+    pointerId: 1,
+    pointerType: "touch",
+    clientX: 100,
+    clientY: 100,
+  });
+  assert.equal(dragCard._dragging, false);
+  assert.equal(t1.grip.classList.contains("holding"), true);
+  assert.equal(t1.row.classList.contains("dragging"), false);
+  window.dispatch("pointerup", { pointerId: 1 });
+  assert.equal(t1.grip.classList.contains("holding"), false);
+  assert.equal(dragCard._dragging, false);
+
+  // 6b. Moving beyond cancel threshold cancels pending hold (allows scrolling)
+  const t2 = makeMockRowAndGrip("item-2");
+  dragCard._handlePointerDrag({
+    target: t2.grip,
+    pointerId: 2,
+    pointerType: "touch",
+    clientX: 100,
+    clientY: 100,
+  });
+  window.dispatch("pointermove", { pointerId: 2, clientX: 100, clientY: 100 + DRAG_CANCEL_PX + 5 });
+  assert.equal(t2.grip.classList.contains("holding"), false);
+  assert.equal(dragCard._dragging, false);
+
+  // 6c. Holding still for DRAG_HOLD_MS activates dragging
+  const t3 = makeMockRowAndGrip("item-3");
+  dragCard._handlePointerDrag({
+    target: t3.grip,
+    pointerId: 3,
+    pointerType: "touch",
+    clientX: 50,
+    clientY: 50,
+  });
+  await new Promise((r) => setTimeout(r, DRAG_HOLD_MS + 40));
+  assert.equal(dragCard._dragging, true);
+  assert.equal(t3.grip.classList.contains("holding"), false);
+  assert.equal(t3.row.classList.contains("dragging"), true);
+  window.dispatch("pointerup", { pointerId: 3 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(dragCard._dragging, false);
+  assert.equal(t3.row.classList.contains("dragging"), false);
+}
 
 console.log("card.test.js: all checks ok");

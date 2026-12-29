@@ -119,7 +119,7 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 | **Put in / remove from cart** | Tap the item row or its circular check button |
 | **Complete shopping trip** | Tap **Einkauf abschließen** below the list — a toast lets you undo for 6 seconds. Tap **Leeren** to clear cart marks without completing |
 | **Edit item, note, or category** | Tap the pencil icon (`✎`) to open the edit dialog — rename, add a note (e.g. `Bio 3,5 %`), switch category, reset a learned category, or delete |
-| **Sort items inside an aisle** | Drag the `⋮⋮` handle |
+| **Sort items inside an aisle** | Press and hold the `⋮⋮` handle, then drag |
 | **Collapse / expand an aisle** | Tap the category header |
 | **Reorder store route & edit categories** | Tap the route icon in the top-right header: drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
 | **Export for CartSmart Android** | Tap the download icon in the top-right header, optionally include history and store route/categories, then download, share, or copy the JSON file — import in CartSmart Android under **Settings → Offline-Sync & Backup** |

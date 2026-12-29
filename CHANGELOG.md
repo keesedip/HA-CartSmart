@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.1.1
+- **Gedrückt halten zum Sortieren**: Artikel und Kategorien müssen am Verschiebe-Griff (`⋮⋮`) erst kurz gedrückt gehalten werden (`350 ms`), bevor der Drag-Modus startet — verhindert versehentliches Verschieben beim Scrollen auf dem Smartphone
+- **Automatisches Cache-Busting**: `card.js` wird beim Laden automatisch mit einem kurzen Content-Hash versehen (`?v=<version>-<hash>`), sodass Browser und Companion App Design-Updates sofort ohne manuelles Cache-Leeren übernehmen
+
+## 2.1.0
+- **Export für CartSmart Android**: Export-Button & Modal in der Karte, authentifizierter Download-Endpunkt (`/api/cartsmart/export`) sowie Dienst `cartsmart.export_android` für kompatible `CartSmartBackup`-v1-JSON-Dateien
+- **Neues Frosted-Glass-Design**: Schwebende Glas-Karten im Hell- und Dunkelmodus, Fortschrittsbalken mit Verlauf, vertikale Kategorie-Farbbalken, Produkt-Emoji-Kacheln und nachgestellte Mengen-Pills
+
 ## 2.0.0
 ### Oberfläche & Bedienung
 - Komplett überarbeitete Lovelace-Karte mit Fortschrittsbalken, einklappbaren Kategorien, Mengen-Badges (z. B. `2 l`, `500g`), Notizen (`description`) und Touch-optimierten Zeilen

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -260,6 +261,11 @@ class CartSmartExportView(HomeAssistantView):
         )
 
 
+def _card_content_hash(card_path: str) -> str:
+    """Compute a short content hash for cache-busting the static frontend card."""
+    return hashlib.sha256(Path(card_path).read_bytes()).hexdigest()[:8]
+
+
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the HA CartSmart component (storage, static frontend, WS & services)."""
     primary_store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
@@ -276,7 +282,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     hass.http.register_view(CartSmartExportView())
 
     integration = await async_get_integration(hass, DOMAIN)
-    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    card_hash = await hass.async_add_executor_job(_card_content_hash, card_path)
+    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}-{card_hash}")
 
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_update)
