@@ -6,6 +6,7 @@ import {
   CartSmartCard,
   CartSmartCardEditor,
   DEFAULT_CATEGORIES,
+  getItemEmoji,
   buildAndroidBackup,
   buildExportFilename,
 } from "../custom_components/cartsmart/frontend/card.js";
@@ -210,5 +211,13 @@ assert.deepEqual(minimalBackup.learned, {});
 assert.deepEqual(minimalBackup.order, []);
 assert.deepEqual(minimalBackup.customCategories, []);
 assert.deepEqual(minimalBackup.categoryEdits, []);
+
+// 5. Test item-specific emoji mapping with category icon fallback
+assert.equal(getItemEmoji("3 Äpfel", "🥦"), "🍎");
+assert.equal(getItemEmoji("Tomaten", "🥦"), "🍅");
+assert.equal(getItemEmoji("Vollkornbrot", "🥖"), "🥖");
+assert.equal(getItemEmoji("500g Hackfleisch", "🥩"), "🥩");
+assert.equal(getItemEmoji("2 l Milch", "🥛"), "🥛");
+assert.equal(getItemEmoji("Unbekanntes Spezialprodukt", "🏷️"), "🏷️");
 
 console.log("card.test.js: all checks ok");
