@@ -2,6 +2,7 @@
 
 ## 2.1.1
 - **Gedrückt halten zum Sortieren**: Artikel und Kategorien müssen am Verschiebe-Griff (`⋮⋮`) erst kurz gedrückt gehalten werden (`350 ms`), bevor der Drag-Modus startet — verhindert versehentliches Verschieben beim Scrollen auf dem Smartphone
+- **Gemerkter Ein-/Ausklapp-Zustand**: Eingeklappte Kategorien werden je Liste im Browser/App-Speicher (`localStorage`) gespeichert und bleiben beim Neuladen der Seite erhalten
 - **Automatisches Cache-Busting**: `card.js` wird beim Laden automatisch mit einem kurzen Content-Hash versehen (`?v=<version>-<hash>`), sodass Browser und Companion App Design-Updates sofort ohne manuelles Cache-Leeren übernehmen
 
 ## 2.1.0

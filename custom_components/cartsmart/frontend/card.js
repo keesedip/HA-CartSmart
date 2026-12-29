@@ -1796,6 +1796,7 @@ class CartSmartCard extends BaseHTMLElement {
     this._loading = true;
     this._routeMode = false;
     this._collapsed = new Set();
+    this._collapsedEntity = null;
     this._showAllHistory = false;
     this._dragging = false;
     this._cancelPendingDrag = null;
@@ -1842,6 +1843,9 @@ class CartSmartCard extends BaseHTMLElement {
     const prevEntity = this._resolveEntity();
     this._config = nextConfig;
     const nextEntity = this._resolveEntity();
+    if (this._collapsedEntity !== nextEntity) {
+      this._loadCollapsedState(nextEntity);
+    }
 
     if (this._shellBuilt) {
       this._applyCardFlags();
@@ -1894,6 +1898,50 @@ class CartSmartCard extends BaseHTMLElement {
     return this._config.entity || this._meta.default_entity || DEFAULT_ENTITY;
   }
 
+  _collapsedStorageKey(entityId = this._resolveEntity()) {
+    return `cartsmart:collapsed:${entityId}`;
+  }
+
+  _loadCollapsedState(entityId = this._resolveEntity()) {
+    this._collapsedEntity = entityId;
+    try {
+      if (typeof localStorage === "undefined") {
+        this._collapsed = new Set();
+        return;
+      }
+      const raw = localStorage.getItem(this._collapsedStorageKey(entityId));
+      if (!raw) {
+        this._collapsed = new Set();
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        this._collapsed = new Set(
+          parsed.filter((id) => typeof id === "string" && id.trim())
+        );
+      } else {
+        this._collapsed = new Set();
+      }
+    } catch {
+      this._collapsed = new Set();
+    }
+  }
+
+  _saveCollapsedState(entityId = this._resolveEntity()) {
+    this._collapsedEntity = entityId;
+    try {
+      if (typeof localStorage === "undefined") return;
+      const key = this._collapsedStorageKey(entityId);
+      if (this._collapsed.size === 0) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, JSON.stringify([...this._collapsed]));
+      }
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+
   _ensureSubscriptions() {
     if (!this._hass?.connection || !this.isConnected) return;
 
@@ -1910,6 +1958,10 @@ class CartSmartCard extends BaseHTMLElement {
               edits: {},
               ...msg,
             };
+            const resolved = this._resolveEntity();
+            if (this._collapsedEntity !== resolved) {
+              this._loadCollapsedState(resolved);
+            }
             if (!this._config.entity && prevDefault !== this._meta.default_entity) {
               this._resubscribeTodo();
             }
@@ -1925,6 +1977,9 @@ class CartSmartCard extends BaseHTMLElement {
     }
 
     const targetEntity = this._resolveEntity();
+    if (this._collapsedEntity !== targetEntity) {
+      this._loadCollapsedState(targetEntity);
+    }
     if (!this._todoUnsub || this._subscribedEntity !== targetEntity) {
       this._resubscribeTodo();
     }
@@ -2781,6 +2836,7 @@ class CartSmartCard extends BaseHTMLElement {
       case "toggle-group":
         if (this._collapsed.has(id)) this._collapsed.delete(id);
         else this._collapsed.add(id);
+        this._saveCollapsedState();
         this._renderContent();
         break;
 
@@ -2893,6 +2949,9 @@ class CartSmartCard extends BaseHTMLElement {
           const catToRemove = this._pendingDeleteCategory;
           this._pendingDeleteCategory = null;
           if (this._editingCategoryId === catToRemove) this._editingCategoryId = null;
+          if (this._collapsed.delete(catToRemove)) {
+            this._saveCollapsedState();
+          }
           await this._updateMeta({ remove_category: catToRemove });
         }
         break;

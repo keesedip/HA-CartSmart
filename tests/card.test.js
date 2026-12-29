@@ -324,4 +324,55 @@ assert.ok(DRAG_CANCEL_PX >= 5);
   assert.equal(t3.row.classList.contains("dragging"), false);
 }
 
+// 7. Test persistent collapsed category state per entity across reloads
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  const firstCard = new CartSmartCard();
+  firstCard._renderContent = () => {};
+  firstCard.setConfig({ entity: "todo.einkaufsliste" });
+  assert.deepEqual([...firstCard._collapsed], []);
+
+  await firstCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Obst/Gemüse" } }),
+    },
+  });
+  await firstCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Kühltheke" } }),
+    },
+  });
+  assert.deepEqual([...firstCard._collapsed], ["Obst/Gemüse", "Kühltheke"]);
+
+  // Reloading creates a fresh card instance that restores the exact collapsed categories
+  const reloadedCard = new CartSmartCard();
+  reloadedCard.setConfig({ entity: "todo.einkaufsliste" });
+  assert.deepEqual([...reloadedCard._collapsed], ["Obst/Gemüse", "Kühltheke"]);
+
+  // A different list entity keeps its own separate collapsed state
+  const otherListCard = new CartSmartCard();
+  otherListCard.setConfig({ entity: "todo.drogerie" });
+  assert.deepEqual([...otherListCard._collapsed], []);
+
+  // Re-expanding both categories clears the stored entry
+  reloadedCard._renderContent = () => {};
+  await reloadedCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Obst/Gemüse" } }),
+    },
+  });
+  await reloadedCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Kühltheke" } }),
+    },
+  });
+  assert.equal(localStorage.getItem("cartsmart:collapsed:todo.einkaufsliste"), null);
+}
+
 console.log("card.test.js: all checks ok");
