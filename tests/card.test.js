@@ -450,4 +450,84 @@ assert.ok(DRAG_CANCEL_PX >= 5);
   assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), null);
 }
 
+// 9. Test multi-list switching, persistence, deletion fallback, and show_lists flag
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  // Regression guard: backup/export button stays removed from card header
+  assert.equal(cardSrc.includes('id="export-btn"'), false);
+
+  const multiLists = [
+    { entity_id: "todo.einkaufsliste", name: "Supermarkt", icon: "🛒", managed: true },
+    { entity_id: "todo.baumarkt", name: "Baumarkt", icon: "🔧", managed: true },
+    { entity_id: "todo.drogerie", name: "Drogerie", icon: "🧴", managed: false },
+  ];
+
+  const mCard = new CartSmartCard();
+  let resubCount = 0;
+  mCard._render = () => {};
+  mCard._resubscribeTodo = () => {
+    resubCount += 1;
+  };
+  mCard.setConfig({ entity: "todo.einkaufsliste" });
+  mCard._meta = {
+    default_entity: "todo.einkaufsliste",
+    cart: {},
+    learned: {},
+    order: [],
+    custom: [],
+    edits: {},
+    lists: multiLists,
+  };
+
+  assert.equal(mCard._resolveEntity(), "todo.einkaufsliste");
+  assert.equal(mCard._getDisplayTitle(), "Supermarkt");
+  assert.equal(mCard._getManagedLists().length, 3);
+
+  // Save per-list filter state on list 1, then switch to list 2
+  mCard._renderFilterBar = () => {};
+  mCard._renderContent = () => {};
+  mCard._setFilterMode("open");
+  assert.equal(mCard._filterMode, "open");
+
+  await mCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "switch-list", entity: "todo.baumarkt" } }),
+    },
+  });
+  assert.equal(mCard._resolveEntity(), "todo.baumarkt");
+  assert.equal(mCard._getDisplayTitle(), "Baumarkt");
+  assert.equal(resubCount, 1);
+  assert.equal(mCard._filterMode, "all");
+  assert.equal(
+    localStorage.getItem("cartsmart:active_list:todo.einkaufsliste"),
+    "todo.baumarkt"
+  );
+
+  // Reloading restores the last active list
+  const reloadedMulti = new CartSmartCard();
+  reloadedMulti.setConfig({ entity: "todo.einkaufsliste" });
+  reloadedMulti._meta = { ...mCard._meta };
+  assert.equal(reloadedMulti._resolveEntity(), "todo.baumarkt");
+  assert.equal(reloadedMulti._getDisplayTitle(), "Baumarkt");
+
+  // If the active list is deleted from metadata, card gracefully falls back to first remaining list
+  reloadedMulti._meta = {
+    ...mCard._meta,
+    lists: multiLists.filter((l) => l.entity_id !== "todo.baumarkt"),
+  };
+  assert.equal(reloadedMulti._resolveEntity(), "todo.einkaufsliste");
+
+  // show_lists: false pins the card to its configured entity even if another list was persisted
+  const pinnedCard = new CartSmartCard();
+  pinnedCard.setConfig({ entity: "todo.einkaufsliste", show_lists: false });
+  pinnedCard._meta = { ...mCard._meta };
+  assert.equal(pinnedCard._resolveEntity(), "todo.einkaufsliste");
+}
+
 console.log("card.test.js: all checks ok");

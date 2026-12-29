@@ -5,9 +5,14 @@
 
 const FALLBACK_CATEGORY = "Sonstiges";
 const DEFAULT_ENTITY = "todo.einkaufsliste";
+const DEFAULT_LIST_ICON = "🛒";
 const DRAG_HOLD_MS = 350;
 const DRAG_CANCEL_PX = 10;
 const VALID_FILTERS = new Set(["all", "open", "cart"]);
+const LIST_ICON_CHOICES = [
+  "🛒", "🧺", "🛍️", "🏪", "🥦", "🥖", "🧴", "🔧",
+  "💊", "🏠", "🎉", "🏕️", "🐾", "🎁", "📋", "⭐",
+];
 
 const DEFAULT_CATEGORIES = [
   {
@@ -649,6 +654,7 @@ function getItemEmoji(summary, fallbackIcon = "📦") {
 
 const SVG = {
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
+  lists: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.25" fill="currentColor" stroke="none"/></svg>`,
   route: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.2"/><circle cx="17.5" cy="17" r="2.2"/><path d="M8.7 7H15a2.5 2.5 0 0 1 0 5H9a2.5 2.5 0 0 0 0 5h6.3"/></svg>`,
   download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 18.5h14"/></svg>`,
   share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 13.3 7.6 4.4M15.8 6.3l-7.6 4.4"/></svg>`,
@@ -1827,6 +1833,197 @@ select:focus-visible {
 .export-actions-secondary > button {
   flex: 1;
 }
+
+/* Multi-List Switcher Strip & List Manager */
+.list-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px 4px;
+  margin-bottom: 10px;
+}
+
+.list-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.list-tab {
+  min-height: 36px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--cs-glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-shadow-xs);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cs-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.list-tab:hover {
+  background: color-mix(in srgb, var(--cs-accent) 11%, var(--cs-pill-bg));
+}
+
+.list-tab.active {
+  background: linear-gradient(135deg, #279465 0%, #34a876 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(39, 148, 101, 0.28);
+}
+
+.list-tab-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cs-text) 10%, transparent);
+  color: var(--cs-muted);
+}
+
+.list-tab.active .list-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.list-tab-add {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--cs-glass-strong);
+  border: 1px dashed var(--cs-glass-border);
+  color: var(--cs-muted);
+  flex-shrink: 0;
+}
+
+.list-tab-add svg {
+  width: 17px;
+  height: 17px;
+}
+
+.list-tab-add:hover {
+  color: var(--cs-accent);
+  border-color: var(--cs-accent);
+  background: color-mix(in srgb, var(--cs-accent) 10%, var(--cs-pill-bg));
+}
+
+.cs-card.compact .list-tabs {
+  margin-bottom: 8px;
+}
+
+.cs-card.compact .list-tab {
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 0.8rem;
+}
+
+.manager-hint {
+  font-size: 0.78rem;
+  color: var(--cs-muted);
+  margin: -4px 0 10px;
+  line-height: 1.35;
+}
+
+.list-row.active-list {
+  border-color: color-mix(in srgb, var(--cs-accent) 55%, var(--cs-glass-border));
+  background: color-mix(in srgb, var(--cs-accent) 9%, var(--cs-glass-strong));
+}
+
+.list-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 2px 4px;
+  border-radius: 10px;
+}
+
+.list-row-main:hover {
+  background: color-mix(in srgb, var(--cs-base) 40%, transparent);
+}
+
+.list-row-icon {
+  font-size: 1.24rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.list-row-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.list-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  min-width: 0;
+}
+
+.list-row-title-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row-sub {
+  font-size: 0.74rem;
+  color: var(--cs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cs-accent) 18%, transparent);
+  color: var(--cs-accent);
+  flex-shrink: 0;
+}
+
+.confirm-bar-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.confirm-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--cs-text);
+  cursor: pointer;
+}
+
+.confirm-checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cs-danger);
+  flex-shrink: 0;
+}
+
+.confirm-note {
+  font-size: 0.78rem;
+  color: var(--cs-muted);
+}
 `;
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
@@ -1839,18 +2036,27 @@ class CartSmartCard extends BaseHTMLElement {
       entity: "",
       title: "",
       show_header: true,
+      show_lists: true,
       show_history: true,
       tap_row_to_check: true,
       compact: false,
     };
     this._items = [];
-    this._meta = { cart: {}, learned: {}, order: [], custom: [], edits: {} };
+    this._meta = { cart: {}, learned: {}, order: [], custom: [], edits: {}, lists: [] };
     this._subscribedEntity = null;
     this._todoUnsub = null;
     this._metaUnsub = null;
     this._error = null;
     this._loading = true;
     this._routeMode = false;
+    this._listsMode = false;
+    this._activeEntity = null;
+    this._activeListKey = null;
+    this._editingListEntity = null;
+    this._pendingDeleteList = null;
+    this._pendingDeleteHaList = true;
+    this._listBusy = false;
+    this._lastListTabsKey = null;
     this._collapsed = new Set();
     this._collapsedEntity = null;
     this._filterMode = "all";
@@ -1893,6 +2099,7 @@ class CartSmartCard extends BaseHTMLElement {
       entity: "",
       title: "",
       show_header: true,
+      show_lists: true,
       show_history: true,
       tap_row_to_check: true,
       compact: false,
@@ -1900,6 +2107,16 @@ class CartSmartCard extends BaseHTMLElement {
     };
     const prevEntity = this._resolveEntity();
     this._config = nextConfig;
+    if (this._config.show_lists === false) {
+      this._activeEntity = null;
+      this._activeListKey = null;
+      this._listsMode = false;
+    } else {
+      const storageKey = this._activeListStorageKey();
+      if (this._activeListKey !== storageKey) {
+        this._loadActiveEntity();
+      }
+    }
     const nextEntity = this._resolveEntity();
     if (this._collapsedEntity !== nextEntity) {
       this._loadCollapsedState(nextEntity);
@@ -1937,6 +2154,7 @@ class CartSmartCard extends BaseHTMLElement {
     }
     this._ensureSubscriptions();
     this._renderHeaderTitle();
+    this._renderListTabs();
   }
 
   connectedCallback() {
@@ -1955,8 +2173,134 @@ class CartSmartCard extends BaseHTMLElement {
     }
   }
 
+  _baseEntity() {
+    return (
+      this._config.entity ||
+      this._meta.default_entity ||
+      this._meta.lists?.[0]?.entity_id ||
+      DEFAULT_ENTITY
+    );
+  }
+
+  _activeListStorageKey() {
+    return `cartsmart:active_list:${this._config.entity || "default"}`;
+  }
+
+  _loadActiveEntity() {
+    const key = this._activeListStorageKey();
+    this._activeListKey = key;
+    try {
+      if (typeof localStorage === "undefined") {
+        this._activeEntity = null;
+        return;
+      }
+      const raw = localStorage.getItem(key);
+      if (typeof raw === "string" && raw.startsWith("todo.") && raw.length > 5) {
+        this._activeEntity = raw;
+      } else {
+        this._activeEntity = null;
+      }
+    } catch {
+      this._activeEntity = null;
+    }
+  }
+
+  _saveActiveEntity() {
+    const key = this._activeListStorageKey();
+    this._activeListKey = key;
+    try {
+      if (typeof localStorage === "undefined") return;
+      if (!this._activeEntity || this._activeEntity === this._baseEntity()) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, this._activeEntity);
+      }
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+
+  _getManagedLists() {
+    const raw = Array.isArray(this._meta.lists) ? this._meta.lists : [];
+    if (raw.length > 0) {
+      return raw
+        .filter((l) => l && typeof l.entity_id === "string" && l.entity_id.startsWith("todo."))
+        .map((l) => ({
+          entity_id: l.entity_id,
+          name:
+            (typeof l.name === "string" && l.name.trim()) ||
+            this._hass?.states?.[l.entity_id]?.attributes?.friendly_name ||
+            l.entity_id.replace(/^todo\./, ""),
+          icon: (typeof l.icon === "string" && l.icon.trim()) || DEFAULT_LIST_ICON,
+          managed: Boolean(l.managed),
+        }));
+    }
+    const base = this._baseEntity();
+    const stateName = this._hass?.states?.[base]?.attributes?.friendly_name;
+    return [
+      {
+        entity_id: base,
+        name: stateName || this._config.title || "Einkaufsliste",
+        icon: DEFAULT_LIST_ICON,
+        managed: false,
+      },
+    ];
+  }
+
   _resolveEntity() {
-    return this._config.entity || this._meta.default_entity || DEFAULT_ENTITY;
+    const base = this._baseEntity();
+    if (this._config.show_lists === false) {
+      return base;
+    }
+    const lists = Array.isArray(this._meta.lists) ? this._meta.lists : [];
+    if (this._activeEntity) {
+      if (lists.length === 0) {
+        return this._activeEntity;
+      }
+      if (
+        lists.some((l) => l.entity_id === this._activeEntity) ||
+        this._activeEntity === this._config.entity
+      ) {
+        return this._activeEntity;
+      }
+      return lists[0].entity_id;
+    }
+    if (this._config.entity) {
+      return this._config.entity;
+    }
+    if (this._meta.default_entity) {
+      return this._meta.default_entity;
+    }
+    if (lists.length > 0) {
+      return lists[0].entity_id;
+    }
+    return DEFAULT_ENTITY;
+  }
+
+  _switchList(entityId, { closeManager = false } = {}) {
+    if (typeof entityId !== "string" || !entityId.startsWith("todo.")) return;
+    const prevEntity = this._resolveEntity();
+    this._activeEntity = entityId;
+    this._saveActiveEntity();
+    if (closeManager) {
+      this._listsMode = false;
+      this._editingListEntity = null;
+      this._pendingDeleteList = null;
+    }
+    const nextEntity = this._resolveEntity();
+    if (this._collapsedEntity !== nextEntity) {
+      this._loadCollapsedState(nextEntity);
+    }
+    if (this._filterEntity !== nextEntity) {
+      this._loadFilterState(nextEntity);
+    }
+    if (prevEntity !== nextEntity) {
+      this._items = [];
+      this._showAllHistory = false;
+      this._editingItem = null;
+      this._resubscribeTodo();
+    }
+    this._render();
   }
 
   _collapsedStorageKey(entityId = this._resolveEntity()) {
@@ -2064,15 +2408,26 @@ class CartSmartCard extends BaseHTMLElement {
       this._metaUnsub = this._hass.connection
         .subscribeMessage(
           (msg) => {
-            const prevDefault = this._meta.default_entity;
+            const prevResolved = this._resolveEntity();
             this._meta = {
               cart: {},
               learned: {},
               order: [],
               custom: [],
               edits: {},
+              lists: [],
               ...msg,
             };
+            if (
+              this._activeEntity &&
+              Array.isArray(this._meta.lists) &&
+              this._meta.lists.length > 0 &&
+              !this._meta.lists.some((l) => l.entity_id === this._activeEntity) &&
+              this._activeEntity !== this._config.entity
+            ) {
+              this._activeEntity = this._meta.lists[0].entity_id;
+              this._saveActiveEntity();
+            }
             const resolved = this._resolveEntity();
             if (this._collapsedEntity !== resolved) {
               this._loadCollapsedState(resolved);
@@ -2080,7 +2435,8 @@ class CartSmartCard extends BaseHTMLElement {
             if (this._filterEntity !== resolved) {
               this._loadFilterState(resolved);
             }
-            if (!this._config.entity && prevDefault !== this._meta.default_entity) {
+            if (prevResolved !== resolved || this._subscribedEntity !== resolved) {
+              this._items = [];
               this._resubscribeTodo();
             }
             this._render();
@@ -2249,10 +2605,15 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _getDisplayTitle() {
-    if (this._config.title) return this._config.title;
     const entityId = this._resolveEntity();
+    const lists = Array.isArray(this._meta.lists) ? this._meta.lists : [];
+    if (this._config.title && (this._config.show_lists === false || lists.length <= 1)) {
+      return this._config.title;
+    }
+    const matched = lists.find((l) => l.entity_id === entityId);
+    if (matched?.name) return matched.name;
     const stateObj = this._hass?.states?.[entityId];
-    return stateObj?.attributes?.friendly_name || "Einkaufsliste";
+    return stateObj?.attributes?.friendly_name || this._config.title || "Einkaufsliste";
   }
 
   _showToast(message, actionLabel = null, actionHandler = null) {
@@ -2278,6 +2639,7 @@ class CartSmartCard extends BaseHTMLElement {
               <div class="pills" id="header-pills"></div>
             </div>
             <div class="header-actions">
+              <button type="button" class="icon-btn" id="lists-btn" data-action="toggle-lists" title="Listen verwalten" aria-label="Listen verwalten">${SVG.lists}</button>
               <button type="button" class="icon-btn" id="route-btn" data-action="toggle-route" title="Ladenweg & Kategorien" aria-label="Ladenweg & Kategorien">${SVG.route}</button>
             </div>
           </div>
@@ -2285,6 +2647,8 @@ class CartSmartCard extends BaseHTMLElement {
             <div class="progress-fill" id="progress-fill"></div>
           </div>
         </div>
+
+        <div id="list-tabs-area"></div>
 
         <div class="composer" id="composer">
           <div class="composer-row">
@@ -2318,6 +2682,8 @@ class CartSmartCard extends BaseHTMLElement {
     const card = this.shadowRoot.getElementById("card-root");
     card.classList.toggle("compact", Boolean(this._config.compact));
     this.shadowRoot.getElementById("header").hidden = this._config.show_header === false;
+    const listsBtn = this.shadowRoot.getElementById("lists-btn");
+    if (listsBtn) listsBtn.hidden = this._config.show_lists === false;
   }
 
   _bindEvents() {
@@ -2766,6 +3132,164 @@ class CartSmartCard extends BaseHTMLElement {
     this._render();
   }
 
+  _startListForm(entityId = null) {
+    this._listsMode = true;
+    this._routeMode = false;
+    this._editingListEntity = entityId;
+    this._pendingDeleteList = null;
+    this._listFormError = null;
+    this._render();
+    requestAnimationFrame(() => {
+      const nameInput = this.shadowRoot?.getElementById("list-name-input");
+      if (nameInput) {
+        nameInput.focus();
+        if (entityId) nameInput.select();
+      }
+      this.shadowRoot?.getElementById("list-manager-form")?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+  }
+
+  async _saveListForm() {
+    if (this._listBusy) return;
+    const root = this.shadowRoot;
+    const nameInput = root?.getElementById("list-name-input");
+    const iconInput = root?.getElementById("list-icon-input");
+    const name = nameInput?.value.trim() || "";
+    const icon = iconInput?.value.trim() || DEFAULT_LIST_ICON;
+    const editingEntity = this._editingListEntity;
+
+    if (!name) {
+      this._listFormError = "Bitte einen Listennamen eingeben.";
+      this._renderContent();
+      return;
+    }
+
+    const lists = this._getManagedLists();
+    const duplicate = lists.some(
+      (l) => l.entity_id !== editingEntity && l.name.toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      this._listFormError = "Eine Liste mit diesem Namen existiert bereits.";
+      this._renderContent();
+      return;
+    }
+
+    this._listBusy = true;
+    this._listFormError = null;
+    this._renderContent();
+
+    try {
+      if (editingEntity) {
+        await this._hass.callWS({
+          type: "cartsmart/update_list",
+          entity_id: editingEntity,
+          name,
+          icon,
+        });
+        this._editingListEntity = null;
+        this._showToast(`Liste „${name}“ aktualisiert`);
+      } else {
+        const res = await this._hass.callWS({
+          type: "cartsmart/create_list",
+          name,
+          icon,
+        });
+        const created = res?.list;
+        this._editingListEntity = null;
+        if (created?.entity_id) {
+          this._switchList(created.entity_id, { closeManager: true });
+          this._showToast(`Liste „${created.name}“ angelegt`);
+          return;
+        }
+      }
+    } catch (err) {
+      const code = err?.code;
+      if (code === "already_exists") {
+        this._listFormError =
+          "Diese Home-Assistant-Liste ist bereits in CartSmart vorhanden.";
+      } else {
+        this._listFormError = `Liste konnte nicht gespeichert werden: ${err?.message || err}`;
+      }
+    } finally {
+      this._listBusy = false;
+      this._render();
+    }
+  }
+
+  async _linkExistingList() {
+    if (this._listBusy) return;
+    const select = this.shadowRoot?.getElementById("link-list-select");
+    const entityId = select?.value;
+    if (!entityId) return;
+
+    this._listBusy = true;
+    this._renderContent();
+    try {
+      const res = await this._hass.callWS({
+        type: "cartsmart/add_list",
+        entity_id: entityId,
+      });
+      const added = res?.list;
+      if (added?.entity_id) {
+        this._switchList(added.entity_id, { closeManager: true });
+        this._showToast(`Liste „${added.name}“ verknüpft`);
+        return;
+      }
+    } catch (err) {
+      this._showToast(`Verknüpfen fehlgeschlagen: ${err?.message || err}`);
+    } finally {
+      this._listBusy = false;
+      this._render();
+    }
+  }
+
+  async _confirmDeleteList() {
+    if (this._listBusy || !this._pendingDeleteList) return;
+    const entityId = this._pendingDeleteList;
+    const listEntry = this._getManagedLists().find((l) => l.entity_id === entityId);
+    const deleteHaList = Boolean(listEntry?.managed && this._pendingDeleteHaList);
+
+    this._listBusy = true;
+    this._renderContent();
+    try {
+      const res = await this._hass.callWS({
+        type: "cartsmart/delete_list",
+        entity_id: entityId,
+        delete_ha_list: deleteHaList,
+      });
+      this._pendingDeleteList = null;
+      if (this._editingListEntity === entityId) {
+        this._editingListEntity = null;
+      }
+      if (this._activeEntity === entityId) {
+        this._activeEntity = res?.default_entity || null;
+        this._saveActiveEntity();
+      }
+      const deletedMsg = res?.deleted_ha_list
+        ? `Liste „${listEntry?.name || entityId}“ (inkl. HA-Liste) gelöscht`
+        : `Liste „${listEntry?.name || entityId}“ entfernt`;
+      this._showToast(deletedMsg);
+    } catch (err) {
+      this._showToast(`Löschen fehlgeschlagen: ${err?.message || err}`);
+    } finally {
+      this._listBusy = false;
+      this._render();
+    }
+  }
+
+  async _moveList(entityId, delta) {
+    const lists = this._getManagedLists();
+    const order = lists.map((l) => l.entity_id);
+    const idx = order.indexOf(entityId);
+    const targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= order.length) return;
+    [order[idx], order[targetIdx]] = [order[targetIdx], order[idx]];
+    await this._updateMeta({ lists_order: order });
+  }
+
   _openExportModal() {
     this._editingItem = null;
     this._exportModalOpen = true;
@@ -2912,7 +3436,7 @@ class CartSmartCard extends BaseHTMLElement {
     const actionEl = e.target.closest("[data-action]");
     if (!actionEl) {
       // Optional row-tap to toggle cart
-      if (this._config.tap_row_to_check !== false && !this._routeMode) {
+      if (this._config.tap_row_to_check !== false && !this._routeMode && !this._listsMode) {
         const row = e.target.closest(".item[data-uid]");
         if (row && !e.target.closest("button, .grip")) {
           const uid = row.dataset.uid;
@@ -2922,7 +3446,7 @@ class CartSmartCard extends BaseHTMLElement {
       return;
     }
 
-    const { action, id, uid, summary, color, icon, filter } = actionEl.dataset;
+    const { action, id, uid, summary, color, icon, filter, entity } = actionEl.dataset;
 
     switch (action) {
       case "set-filter":
@@ -2945,8 +3469,88 @@ class CartSmartCard extends BaseHTMLElement {
         await this._copyAndroidBackup();
         break;
 
+      case "toggle-lists":
+        this._listsMode = !this._listsMode;
+        if (this._listsMode) {
+          this._routeMode = false;
+          this._editingCategoryId = null;
+          this._pendingDeleteCategory = null;
+        }
+        this._editingListEntity = null;
+        this._pendingDeleteList = null;
+        this._render();
+        break;
+
+      case "open-new-list":
+        this._startListForm(null);
+        break;
+
+      case "switch-list":
+        this._switchList(entity, { closeManager: false });
+        break;
+
+      case "select-list":
+        this._switchList(entity, { closeManager: true });
+        break;
+
+      case "pick-list-icon": {
+        const iconInput = this.shadowRoot.getElementById("list-icon-input");
+        if (iconInput) iconInput.value = icon;
+        this.shadowRoot
+          .querySelectorAll(".icon-choice[data-action='pick-list-icon']")
+          .forEach((b) => b.classList.toggle("active", b.dataset.icon === icon));
+        break;
+      }
+
+      case "save-list":
+        await this._saveListForm();
+        break;
+
+      case "cancel-list":
+        this._editingListEntity = null;
+        this._render();
+        break;
+
+      case "edit-list":
+        this._startListForm(entity);
+        break;
+
+      case "ask-delete-list": {
+        const target = this._getManagedLists().find((l) => l.entity_id === entity);
+        this._pendingDeleteList = entity;
+        this._pendingDeleteHaList = Boolean(target?.managed);
+        this._renderContent();
+        break;
+      }
+
+      case "cancel-delete-list":
+        this._pendingDeleteList = null;
+        this._renderContent();
+        break;
+
+      case "confirm-delete-list":
+        await this._confirmDeleteList();
+        break;
+
+      case "move-list-up":
+        await this._moveList(entity, -1);
+        break;
+
+      case "move-list-down":
+        await this._moveList(entity, 1);
+        break;
+
+      case "link-existing-list":
+        await this._linkExistingList();
+        break;
+
       case "toggle-route":
         this._routeMode = !this._routeMode;
+        if (this._routeMode) {
+          this._listsMode = false;
+          this._editingListEntity = null;
+          this._pendingDeleteList = null;
+        }
         this._editingCategoryId = null;
         this._pendingDeleteCategory = null;
         this._render();
@@ -3282,6 +3886,7 @@ class CartSmartCard extends BaseHTMLElement {
   _render() {
     if (!this._shellBuilt || this._dragging) return;
     this._renderHeader();
+    this._renderListTabs(true);
     this._renderError();
     this._renderFilterBar();
     this._renderContent();
@@ -3313,9 +3918,85 @@ class CartSmartCard extends BaseHTMLElement {
       fill.style.width = "0%";
     }
 
+    const listsBtn = root.getElementById("lists-btn");
+    if (listsBtn) {
+      listsBtn.hidden = this._config.show_lists === false;
+      listsBtn.classList.toggle("active", this._listsMode);
+    }
     const routeBtn = root.getElementById("route-btn");
     routeBtn.classList.toggle("active", this._routeMode);
-    root.getElementById("composer").hidden = this._routeMode;
+    root.getElementById("composer").hidden = this._routeMode || this._listsMode;
+  }
+
+  _getListOpenCount(entityId) {
+    if (entityId === this._resolveEntity() && !this._loading) {
+      return this._items.filter((i) => i.status === "needs_action").length;
+    }
+    const rawState = this._hass?.states?.[entityId]?.state;
+    if (rawState !== undefined && rawState !== null && /^\d+$/.test(String(rawState))) {
+      return Number(rawState);
+    }
+    return null;
+  }
+
+  _renderListTabs(force = false) {
+    const area = this.shadowRoot?.getElementById("list-tabs-area");
+    if (!area) return;
+    const lists = this._getManagedLists();
+    const visible =
+      this._config.show_lists !== false &&
+      !this._routeMode &&
+      !this._listsMode &&
+      lists.length > 1;
+
+    if (!visible) {
+      if (this._lastListTabsKey !== "") {
+        area.innerHTML = "";
+        this._lastListTabsKey = "";
+      }
+      return;
+    }
+
+    const activeEntity = this._resolveEntity();
+    const key = lists
+      .map((l) => `${l.entity_id}:${l.name}:${l.icon}:${this._getListOpenCount(l.entity_id)}`)
+      .join("|") + `@${activeEntity}`;
+    if (!force && this._lastListTabsKey === key) {
+      return;
+    }
+    this._lastListTabsKey = key;
+
+    area.innerHTML = `
+      <div class="list-tabs" role="tablist" aria-label="Einkaufslisten">
+        ${lists
+          .map((l) => {
+            const active = l.entity_id === activeEntity;
+            const count = this._getListOpenCount(l.entity_id);
+            return `
+              <button
+                type="button"
+                role="tab"
+                aria-selected="${active ? "true" : "false"}"
+                class="list-tab ${active ? "active" : ""}"
+                data-action="switch-list"
+                data-entity="${escapeHtml(l.entity_id)}"
+              >
+                <span aria-hidden="true">${escapeHtml(l.icon)}</span>
+                <span>${escapeHtml(l.name)}</span>
+                ${count !== null && count > 0 ? `<span class="list-tab-count">${count}</span>` : ""}
+              </button>
+            `;
+          })
+          .join("")}
+        <button
+          type="button"
+          class="list-tab-add"
+          data-action="open-new-list"
+          title="Neue Liste anlegen"
+          aria-label="Neue Liste anlegen"
+        >${SVG.plus}</button>
+      </div>
+    `;
   }
 
   _renderError() {
@@ -3332,7 +4013,7 @@ class CartSmartCard extends BaseHTMLElement {
     const area = this.shadowRoot?.getElementById("filter-bar");
     if (!area) return;
     const allOpen = this._items.filter((i) => i.status === "needs_action");
-    if (this._routeMode || !allOpen.length) {
+    if (this._routeMode || this._listsMode || !allOpen.length) {
       area.innerHTML = "";
       return;
     }
@@ -3370,6 +4051,26 @@ class CartSmartCard extends BaseHTMLElement {
 
   _renderContent() {
     const container = this.shadowRoot.getElementById("content");
+    if (this._listsMode) {
+      container.innerHTML = this._renderListManagerHtml();
+      const listInput = this.shadowRoot.getElementById("list-name-input");
+      if (listInput) {
+        listInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this._saveListForm();
+          }
+        });
+      }
+      const deleteHaCheckbox = this.shadowRoot.getElementById("confirm-delete-ha-list");
+      if (deleteHaCheckbox) {
+        deleteHaCheckbox.addEventListener("change", (ev) => {
+          this._pendingDeleteHaList = ev.target.checked;
+        });
+      }
+      return;
+    }
+
     if (this._routeMode) {
       container.innerHTML = this._renderRouteManagerHtml();
       const catInput = this.shadowRoot.getElementById("cat-name-input");
@@ -3578,9 +4279,145 @@ class CartSmartCard extends BaseHTMLElement {
     `;
   }
 
+  _renderListManagerHtml() {
+    const lists = this._getManagedLists();
+    const activeEntity = this._resolveEntity();
+    const editingEntity = this._editingListEntity;
+    const editingEntry = editingEntity
+      ? lists.find((l) => l.entity_id === editingEntity) || null
+      : null;
+    const activeIcon = editingEntry ? editingEntry.icon : DEFAULT_LIST_ICON;
+    const busyAttr = this._listBusy ? "disabled" : "";
+
+    const pendingEntry = this._pendingDeleteList
+      ? lists.find((l) => l.entity_id === this._pendingDeleteList) || null
+      : null;
+
+    const confirmHtml = pendingEntry
+      ? `
+        <div class="confirm-bar">
+          <div class="confirm-bar-stack">
+            <span>Liste <strong>${escapeHtml(pendingEntry.name)}</strong> aus CartSmart entfernen?</span>
+            ${
+              pendingEntry.managed
+                ? `
+                  <label class="confirm-checkbox">
+                    <input id="confirm-delete-ha-list" type="checkbox" ${this._pendingDeleteHaList ? "checked" : ""}>
+                    <span>Zugehörige Home-Assistant-To-do-Liste (${escapeHtml(pendingEntry.entity_id)}) ebenfalls löschen</span>
+                  </label>
+                `
+                : `<span class="confirm-note">Die externe Home-Assistant-Liste (${escapeHtml(pendingEntry.entity_id)}) bleibt erhalten.</span>`
+            }
+            <div class="confirm-actions">
+              <button type="button" class="danger-btn" data-action="confirm-delete-list" ${busyAttr}>Entfernen</button>
+              <button type="button" class="small-btn" data-action="cancel-delete-list" ${busyAttr}>Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
+    const formHtml = `
+      <div class="manager-panel" id="list-manager-form">
+        <h4>${editingEntry ? "Liste bearbeiten" : "Neue Liste anlegen"}</h4>
+        ${
+          editingEntry
+            ? `<div class="manager-hint">Home-Assistant-Entität: ${escapeHtml(editingEntry.entity_id)}</div>`
+            : `<div class="manager-hint">Erstellt automatisch eine eigene lokale To-do-Liste in Home Assistant.</div>`
+        }
+        <div class="form-row">
+          <input id="list-icon-input" class="field-input icon-input" value="${escapeHtml(editingEntry ? editingEntry.icon : DEFAULT_LIST_ICON)}" placeholder="${DEFAULT_LIST_ICON}" maxlength="8" aria-label="Listen-Icon" ${busyAttr}>
+          <input id="list-name-input" class="field-input" value="${escapeHtml(editingEntry ? editingEntry.name : "")}" placeholder="z. B. Baumarkt, Drogerie, Urlaub" maxlength="40" aria-label="Listenname" ${busyAttr}>
+          <button type="button" class="primary-small-btn" data-action="save-list" title="${editingEntry ? "Speichern" : "Liste anlegen"}" ${busyAttr}>${editingEntry ? SVG.check : SVG.plus}</button>
+          ${editingEntry ? `<button type="button" class="small-btn" data-action="cancel-list" title="Abbrechen" ${busyAttr}>${SVG.close}</button>` : ""}
+        </div>
+        <div class="field-error" id="list-form-error" ${this._listFormError ? "" : "hidden"}>${escapeHtml(this._listFormError || "")}</div>
+        <div class="icon-grid">
+          ${LIST_ICON_CHOICES.map(
+            (emoji) =>
+              `<button type="button" class="icon-choice ${emoji === activeIcon ? "active" : ""}" data-action="pick-list-icon" data-icon="${emoji}" ${busyAttr}>${emoji}</button>`
+          ).join("")}
+        </div>
+      </div>
+    `;
+
+    const canDelete = lists.length > 1;
+    const rowsHtml = lists
+      .map((entry, index) => {
+        const isActive = entry.entity_id === activeEntity;
+        const count = this._getListOpenCount(entry.entity_id);
+        const countText =
+          count === null ? "" : count === 1 ? " · 1 offen" : ` · ${count} offen`;
+        return `
+          <div class="route-row list-row ${isActive ? "active-list" : ""}" data-entity="${escapeHtml(entry.entity_id)}">
+            <button type="button" class="list-row-main" data-action="select-list" data-entity="${escapeHtml(entry.entity_id)}" title="Zu dieser Liste wechseln">
+              <span class="list-row-icon" aria-hidden="true">${escapeHtml(entry.icon)}</span>
+              <span class="list-row-text">
+                <span class="list-row-title">
+                  <span class="list-row-title-name">${escapeHtml(entry.name)}</span>
+                  ${isActive ? `<span class="list-badge">Aktiv</span>` : ""}
+                </span>
+                <span class="list-row-sub">${escapeHtml(entry.entity_id)}${countText}</span>
+              </span>
+            </button>
+            ${
+              lists.length > 1
+                ? `
+                  <button type="button" class="row-btn" data-action="move-list-up" data-entity="${escapeHtml(entry.entity_id)}" ${index === 0 || this._listBusy ? "disabled style='opacity:.25'" : ""} title="Nach oben">${SVG.up}</button>
+                  <button type="button" class="row-btn" data-action="move-list-down" data-entity="${escapeHtml(entry.entity_id)}" ${index === lists.length - 1 || this._listBusy ? "disabled style='opacity:.25'" : ""} title="Nach unten">${SVG.down}</button>
+                `
+                : ""
+            }
+            <button type="button" class="row-btn" data-action="edit-list" data-entity="${escapeHtml(entry.entity_id)}" title="Umbenennen / Icon ändern" ${busyAttr}>${SVG.edit}</button>
+            ${
+              canDelete
+                ? `<button type="button" class="row-btn danger" data-action="ask-delete-list" data-entity="${escapeHtml(entry.entity_id)}" title="Liste entfernen" ${busyAttr}>${SVG.trash}</button>`
+                : ""
+            }
+          </div>
+        `;
+      })
+      .join("");
+
+    const managedIds = new Set(lists.map((l) => l.entity_id));
+    const unlinkedTodos = Object.keys(this._hass?.states || {})
+      .filter((id) => id.startsWith("todo.") && !managedIds.has(id))
+      .sort();
+
+    const linkExistingHtml = unlinkedTodos.length
+      ? `
+        <div class="manager-panel" style="margin-top:12px;margin-bottom:0">
+          <h4>Vorhandene Home-Assistant-Liste verknüpfen</h4>
+          <div class="form-row">
+            <select id="link-list-select" class="field-select" aria-label="Vorhandene To-do-Liste" ${busyAttr}>
+              ${unlinkedTodos
+                .map((id) => {
+                  const fname = this._hass?.states?.[id]?.attributes?.friendly_name;
+                  const label = fname ? `${fname} (${id})` : id;
+                  return `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`;
+                })
+                .join("")}
+            </select>
+            <button type="button" class="small-btn" data-action="link-existing-list" ${busyAttr}>Verknüpfen</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    return `
+      ${formHtml}
+      ${confirmHtml}
+      <div class="section-header">
+        <h4 class="section-title">Meine Listen (${lists.length})</h4>
+      </div>
+      <div class="route-list">${rowsHtml}</div>
+      ${linkExistingHtml}
+    `;
+  }
+
   _renderCheckout() {
     const area = this.shadowRoot.getElementById("checkout-area");
-    if (this._routeMode) {
+    if (this._routeMode || this._listsMode) {
       area.innerHTML = "";
       return;
     }
@@ -3607,7 +4444,7 @@ class CartSmartCard extends BaseHTMLElement {
 
   _renderHistory() {
     const area = this.shadowRoot.getElementById("history-area");
-    if (this._routeMode || this._config.show_history === false) {
+    if (this._routeMode || this._listsMode || this._config.show_history === false) {
       area.innerHTML = "";
       return;
     }
@@ -3829,6 +4666,7 @@ class CartSmartCardEditor extends BaseHTMLElement {
       entity: "",
       title: "",
       show_header: true,
+      show_lists: true,
       show_history: true,
       tap_row_to_check: true,
       compact: false,
@@ -3891,7 +4729,7 @@ class CartSmartCardEditor extends BaseHTMLElement {
       </style>
       <div class="editor">
         <div class="field">
-          <label for="ed-entity">To-do-Liste</label>
+          <label for="ed-entity">Standard-To-do-Liste</label>
           <select id="ed-entity">
             <option value="">Standard der Integration verwenden</option>
             ${todos
@@ -3912,9 +4750,16 @@ class CartSmartCardEditor extends BaseHTMLElement {
         <label class="toggle">
           <span class="toggle-text">
             <span>Kopfzeile &amp; Fortschrittsbalken anzeigen</span>
-            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler und Ladenweg-Taste.</span>
+            <span class="hint">Zeigt Titel, offene Artikel, Wagen-Zähler und Aktionen.</span>
           </span>
           <input id="ed-header" type="checkbox" ${this._config.show_header !== false ? "checked" : ""}>
+        </label>
+        <label class="toggle">
+          <span class="toggle-text">
+            <span>Listenauswahl &amp; Listenverwaltung anzeigen</span>
+            <span class="hint">Ermöglicht das Anlegen, Verwalten und Wechseln mehrerer Einkaufslisten.</span>
+          </span>
+          <input id="ed-lists" type="checkbox" ${this._config.show_lists !== false ? "checked" : ""}>
         </label>
         <label class="toggle">
           <span class="toggle-text">
@@ -3949,6 +4794,9 @@ class CartSmartCardEditor extends BaseHTMLElement {
     );
     r.getElementById("ed-header")?.addEventListener("change", (e) =>
       this._emitConfig({ show_header: e.target.checked })
+    );
+    r.getElementById("ed-lists")?.addEventListener("change", (e) =>
+      this._emitConfig({ show_lists: e.target.checked })
     );
     r.getElementById("ed-history")?.addEventListener("change", (e) =>
       this._emitConfig({ show_history: e.target.checked })
@@ -3990,6 +4838,7 @@ export {
   DEFAULT_CATEGORIES,
   COLOR_PALETTE,
   ICON_CHOICES,
+  LIST_ICON_CHOICES,
   DRAG_HOLD_MS,
   DRAG_CANCEL_PX,
   parseQuantity,

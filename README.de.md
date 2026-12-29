@@ -41,6 +41,7 @@
 ---
 
 ## Funktionen
+- **Mehrere Listen mit eigenen HA-To-do-Listen** — beliebig viele Listen (z. B. Supermarkt, Baumarkt, Drogerie) direkt in der Karte anlegen, mit Icon versehen, umbenennen, sortieren, wechseln und entfernen; im Hintergrund legt CartSmart automatisch eigene Home-Assistant-`local_todo`-Listen an
 - **Automatische lokale Kategorisierung** — 17 Standardkategorien mit Icons, Farben und umfangreicher deutscher Wortliste (100 % lokal, ohne Cloud oder KI)
 - **Live-Kategorievorschau & Autovervollständigung** — erkannte Kategorie direkt beim Tippen sehen, bei Bedarf mit einem Tipp vorab ändern oder Vorschläge aus „Schon mal gekauft“ übernehmen
 - **Mengen-Badges & Artikelnotizen** — voran- und nachgestellte Mengen (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) werden sauber als Badge dargestellt; optionale Notizen werden im Standardfeld `description` der To-do-Liste gespeichert
@@ -104,7 +105,8 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 |---|---|---|---|
 | `entity` | `string` | Liste der Integration | Home-Assistant-Entität (`todo.*`) |
 | `title` | `string` | Anzeigename der Liste | Optionaler eigener Kartentitel |
-| `show_header` | `boolean` | `true` | Kopfzeile, Artikel-/Wagen-Badges, Fortschrittsbalken und Ladenweg-Taste anzeigen |
+| `show_header` | `boolean` | `true` | Kopfzeile, Artikel-/Wagen-Badges, Fortschrittsbalken und Aktions-Tasten anzeigen |
+| `show_lists` | `boolean` | `true` | Listenauswahl-Leiste und Listenverwaltung (mehrere Listen anlegen/wechseln) anzeigen |
 | `show_history` | `boolean` | `true` | Bereich „Schon mal gekauft“ unter der Liste anzeigen |
 | `tap_row_to_check` | `boolean` | `true` | Ganze Zeile antippen legt den Artikel in den Wagen |
 | `compact` | `boolean` | `false` | Kompaktere Zeilenhöhe für dichte Dashboards |
@@ -122,7 +124,8 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` kurz gedrückt halten und ziehen |
 | **Nach Status filtern** | Über die Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** wechseln — die Auswahl bleibt pro Liste gespeichert |
 | **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen — der Zustand bleibt beim Neuladen pro Liste gespeichert |
-| **Ladenweg & Kategorien verwalten** | Listen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
+| **Mehrere Listen anlegen & verwalten** | Listen-Symbol oben rechts antippen: neue Listen mit Icon anlegen (erstellt automatisch eine eigene HA-`local_todo`-Liste), vorhandene `todo.*`-Listen verknüpfen, umbenennen, sortieren oder entfernen; bei mehreren Listen erscheint zusätzlich eine Tab-Leiste zum schnellen Wechseln |
+| **Ladenweg & Kategorien verwalten** | Routen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |
 
 ### Duplikate & Mengenangaben

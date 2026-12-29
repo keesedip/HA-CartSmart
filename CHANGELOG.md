@@ -1,6 +1,7 @@
 # Änderungen
 
 ## 2.1.1
+- **Mehrere Listen anlegen & verwalten**: Über die Listenverwaltung in der Karte lassen sich beliebig viele Einkaufslisten (mit Icon, Name und Sortierung) anlegen, umbenennen, sortieren, wechseln und entfernen — für jede neue Liste wird im Hintergrund automatisch eine eigene Home-Assistant-`local_todo`-Liste angelegt (optional lassen sich auch bereits vorhandene `todo.*`-Listen verknüpfen und beim Entfernen lokale HA-Listen mitlöschen)
 - **Filter „Alle / Offen / Abgehakt“**: Über die Filterleiste lassen sich wahlweise alle Artikel, nur noch offene oder nur bereits abgehakte Artikel anzeigen — die Auswahl bleibt pro Liste beim Neuladen gespeichert (`localStorage`)
 - **Gedrückt halten zum Sortieren**: Artikel und Kategorien müssen am Verschiebe-Griff (`⋮⋮`) erst kurz gedrückt gehalten werden (`350 ms`), bevor der Drag-Modus startet — verhindert versehentliches Verschieben beim Scrollen auf dem Smartphone
 - **Gemerkter Ein-/Ausklapp-Zustand**: Eingeklappte Kategorien werden je Liste im Browser/App-Speicher (`localStorage`) gespeichert und bleiben beim Neuladen der Seite erhalten
