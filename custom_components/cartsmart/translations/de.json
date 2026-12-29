@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HA CartSmart",
-        "description": "HA CartSmart erweitert eine normale Home-Assistant-To-do-Liste um automatische Kategorien, Ladenweg-Sortierung und Einkaufswagen – Sprachsteuerung und Automationen funktionieren weiter.\n\nSoll eine neue Liste angelegt oder eine vorhandene verwendet werden?",
+        "description": "HA CartSmart erweitert normale Home-Assistant-To-do-Listen um mehrere Listen, automatische Kategorien, Ladenweg-Sortierung und Einkaufswagen – Sprachsteuerung und Automationen funktionieren weiter.\n\nSoll eine neue Standardliste angelegt oder eine vorhandene verwendet werden?",
         "menu_options": {
           "new": "Neue Liste anlegen",
           "existing": "Vorhandene Liste verwenden"
@@ -11,7 +11,7 @@
       },
       "new": {
         "title": "Neue Liste anlegen",
-        "description": "Erstellt eine neue Local-To-do-Liste (oder nutzt eine bereits gleichnamige vorhandene Liste) und verknüpft sie mit HA CartSmart.",
+        "description": "Erstellt eine neue Local-To-do-Liste (oder nutzt eine bereits gleichnamige vorhandene Liste) und verknüpft sie mit HA CartSmart. Weitere Listen lassen sich jederzeit direkt in der Karte anlegen.",
         "data": {
           "name": "Name der Liste"
         },
@@ -21,7 +21,7 @@
       },
       "existing": {
         "title": "Vorhandene Liste verwenden",
-        "description": "Wähle die To-do-Liste, die HA CartSmart für Benachrichtigungs-Events überwacht und als Standard für Dashboard-Karten nutzt. Bestehende Artikel bleiben unverändert.",
+        "description": "Wähle die Standard-To-do-Liste für HA CartSmart. Weitere Listen lassen sich später direkt in der Dashboard-Karte anlegen oder verknüpfen. Bestehende Artikel bleiben unverändert.",
         "data": {
           "entity_id": "To-do-Liste"
         },
@@ -35,19 +35,19 @@
       "invalid_name": "Bitte einen gültigen Listennamen eingeben."
     },
     "abort": {
-      "already_configured": "HA CartSmart ist bereits eingerichtet. Nutze „Konfigurieren“, um die verknüpfte Liste zu ändern."
+      "already_configured": "HA CartSmart ist bereits eingerichtet. Nutze „Konfigurieren“, um die Standardliste zu ändern."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "HA CartSmart Einstellungen",
-        "description": "Wähle die To-do-Liste, die für das Ereignis cartsmart_item_added überwacht und als Standard für CartSmart-Karten ohne eigene Entitätsangabe verwendet wird.",
+        "description": "Wähle die Standard-To-do-Liste für CartSmart-Karten ohne eigene Entitätsangabe. Weitere Listen können direkt in der Karte angelegt und verwaltet werden (alle verwalteten Listen lösen cartsmart_item_added aus).",
         "data": {
-          "entity_id": "To-do-Liste"
+          "entity_id": "Standard-To-do-Liste"
         },
         "data_description": {
-          "entity_id": "Nach dem Speichern wird HA CartSmart neu geladen und alle Standardkarten aktualisieren sich automatisch."
+          "entity_id": "Nach dem Speichern wird HA CartSmart neu geladen und Standardkarten aktualisieren sich automatisch."
         }
       }
     }

@@ -2,19 +2,22 @@ blueprint:
   name: HA CartSmart - neue Artikel melden
   description: >-
     Sendet eine Push-Nachricht an die ausgewählten Handys, sobald ein neuer oder
-    wieder aktivierter Artikel auf der Einkaufsliste steht.
+    wieder aktivierter Artikel auf einer von HA CartSmart verwalteten
+    Einkaufsliste steht.
 
 
-    Voraussetzung: Die Integration **HA CartSmart** muss eingerichtet und mit
-    derselben To-do-Liste verknüpft sein. Optional werden Geräte der Person, die
-    den Artikel hinzugefügt hat, automatisch übersprungen.
+    Voraussetzung: Die Integration **HA CartSmart** muss eingerichtet sein und
+    die gewählte To-do-Liste verwalten (Standardliste oder eine in der
+    Listenverwaltung angelegte bzw. verknüpfte Liste). Optional werden Geräte
+    der Person, die den Artikel hinzugefügt hat, automatisch übersprungen.
   domain: automation
   source_url: https://github.com/keesedip/HA-CartSmart/blob/main/blueprints/automation/cartsmart/benachrichtigung.yaml
   input:
     liste:
       name: Einkaufsliste
       description: >-
-        Dieselbe To-do-Liste wie in den Einstellungen der HA-CartSmart-Integration.
+        Beliebige von HA CartSmart verwaltete To-do-Liste (Standardliste oder
+        eine in der CartSmart-Listenverwaltung angelegte/verknüpfte Liste).
       default: todo.einkaufsliste
       selector:
         entity:
