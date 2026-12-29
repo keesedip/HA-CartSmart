@@ -120,7 +120,8 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **Einkauf abschließen** | **Einkauf abschließen** antippen — ein Toast erlaubt 6 Sekunden lang „Rückgängig“. **Leeren** entfernt nur die Wagen-Markierungen |
 | **Artikel, Notiz oder Kategorie bearbeiten** | Stift-Symbol (`✎`) antippen — öffnet das Bearbeitungs-Modal für Name, Notiz (z. B. `Bio 3,5 %`), Kategorie, Zurücksetzen oder Löschen |
 | **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` kurz gedrückt halten und ziehen |
-| **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen |
+| **Nach Status filtern** | Über die Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** wechseln — die Auswahl bleibt pro Liste gespeichert |
+| **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen — der Zustand bleibt beim Neuladen pro Liste gespeichert |
 | **Ladenweg & Kategorien verwalten** | Listen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
 | **Für CartSmart Android exportieren** | Download-Symbol oben rechts antippen, optional Verlauf sowie Ladenweg/Kategorien auswählen und JSON-Datei herunterladen, teilen oder kopieren — in CartSmart Android unter **Einstellungen → Offline-Sync & Backup** importieren |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |

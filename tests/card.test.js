@@ -375,4 +375,79 @@ assert.ok(DRAG_CANCEL_PX >= 5);
   assert.equal(localStorage.getItem("cartsmart:collapsed:todo.einkaufsliste"), null);
 }
 
+// 8. Test persistent item filter mode (all / open / cart) per entity across reloads
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  const cardA = new CartSmartCard();
+  cardA._renderFilterBar = () => {};
+  cardA._renderContent = () => {};
+  cardA.setConfig({ entity: "todo.einkaufsliste" });
+  cardA._items = [
+    { uid: "1", summary: "Milch", status: "needs_action" },
+    { uid: "2", summary: "Brot", status: "needs_action" },
+    { uid: "3", summary: "Äpfel", status: "needs_action" },
+    { uid: "4", summary: "Kaffee", status: "completed" },
+  ];
+  cardA._meta = { cart: { "1": true }, learned: {}, order: [], custom: [], edits: {} };
+
+  assert.equal(cardA._filterMode, "all");
+  assert.deepEqual(
+    cardA._getFilteredOpenItems().map((i) => i.uid),
+    ["1", "2", "3"]
+  );
+
+  await cardA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "open" } }) },
+  });
+  assert.equal(cardA._filterMode, "open");
+  assert.deepEqual(
+    cardA._getFilteredOpenItems().map((i) => i.uid),
+    ["2", "3"]
+  );
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), "open");
+
+  // Reloaded card restores "open" filter
+  const reloadedA = new CartSmartCard();
+  reloadedA.setConfig({ entity: "todo.einkaufsliste" });
+  assert.equal(reloadedA._filterMode, "open");
+
+  // Switching to "cart" shows only checked-off items and persists
+  reloadedA._renderFilterBar = () => {};
+  reloadedA._renderContent = () => {};
+  reloadedA._items = cardA._items;
+  reloadedA._meta = cardA._meta;
+  await reloadedA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "cart" } }) },
+  });
+  assert.equal(reloadedA._filterMode, "cart");
+  assert.deepEqual(
+    reloadedA._getFilteredOpenItems().map((i) => i.uid),
+    ["1"]
+  );
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), "cart");
+
+  // Other entity keeps independent default "all"
+  const cardB = new CartSmartCard();
+  cardB.setConfig({ entity: "todo.drogerie" });
+  assert.equal(cardB._filterMode, "all");
+
+  // Corrupt stored value safely falls back to "all"
+  localStorage.setItem("cartsmart:filter:todo.drogerie", "invalid");
+  const cardBReloaded = new CartSmartCard();
+  cardBReloaded.setConfig({ entity: "todo.drogerie" });
+  assert.equal(cardBReloaded._filterMode, "all");
+
+  // Resetting to "all" clears localStorage key
+  await reloadedA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "all" } }) },
+  });
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), null);
+}
+
 console.log("card.test.js: all checks ok");

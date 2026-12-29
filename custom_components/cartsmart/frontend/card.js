@@ -7,6 +7,7 @@ const FALLBACK_CATEGORY = "Sonstiges";
 const DEFAULT_ENTITY = "todo.einkaufsliste";
 const DRAG_HOLD_MS = 350;
 const DRAG_CANCEL_PX = 10;
+const VALID_FILTERS = new Set(["all", "open", "cart"]);
 
 const DEFAULT_CATEGORIES = [
   {
@@ -1010,6 +1011,61 @@ select:focus-visible {
   font-weight: 600;
 }
 
+/* Filter Bar (All / Open / Checked) */
+.filter-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 15px;
+  background: var(--cs-glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-shadow-xs);
+}
+
+.filter-btn {
+  flex: 1;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cs-muted);
+  white-space: nowrap;
+}
+
+.filter-btn:hover {
+  color: var(--cs-text);
+  background: color-mix(in srgb, var(--cs-base) 45%, transparent);
+}
+
+.filter-btn.active {
+  background: linear-gradient(135deg, #279465 0%, #34a876 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(39, 148, 101, 0.28);
+}
+
+.filter-count {
+  font-size: 0.74rem;
+  opacity: 0.82;
+}
+
+.filter-btn.active .filter-count {
+  opacity: 0.92;
+}
+
+.cs-card.compact .filter-bar {
+  margin-bottom: 9px;
+  padding: 3px;
+}
+
+.cs-card.compact .filter-btn {
+  min-height: 30px;
+  font-size: 0.78rem;
+}
+
 /* Status / Error Banner */
 .banner {
   padding: 12px 14px;
@@ -1797,6 +1853,8 @@ class CartSmartCard extends BaseHTMLElement {
     this._routeMode = false;
     this._collapsed = new Set();
     this._collapsedEntity = null;
+    this._filterMode = "all";
+    this._filterEntity = null;
     this._showAllHistory = false;
     this._dragging = false;
     this._cancelPendingDrag = null;
@@ -1845,6 +1903,9 @@ class CartSmartCard extends BaseHTMLElement {
     const nextEntity = this._resolveEntity();
     if (this._collapsedEntity !== nextEntity) {
       this._loadCollapsedState(nextEntity);
+    }
+    if (this._filterEntity !== nextEntity) {
+      this._loadFilterState(nextEntity);
     }
 
     if (this._shellBuilt) {
@@ -1942,6 +2003,60 @@ class CartSmartCard extends BaseHTMLElement {
     }
   }
 
+  _filterStorageKey(entityId = this._resolveEntity()) {
+    return `cartsmart:filter:${entityId}`;
+  }
+
+  _loadFilterState(entityId = this._resolveEntity()) {
+    this._filterEntity = entityId;
+    try {
+      if (typeof localStorage === "undefined") {
+        this._filterMode = "all";
+        return;
+      }
+      const raw = localStorage.getItem(this._filterStorageKey(entityId));
+      this._filterMode = VALID_FILTERS.has(raw) ? raw : "all";
+    } catch {
+      this._filterMode = "all";
+    }
+  }
+
+  _saveFilterState(entityId = this._resolveEntity()) {
+    this._filterEntity = entityId;
+    try {
+      if (typeof localStorage === "undefined") return;
+      const key = this._filterStorageKey(entityId);
+      if (this._filterMode === "all") {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, this._filterMode);
+      }
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+
+  _setFilterMode(mode) {
+    const next = VALID_FILTERS.has(mode) ? mode : "all";
+    if (this._filterMode === next) return;
+    this._filterMode = next;
+    this._saveFilterState();
+    this._renderFilterBar();
+    this._renderContent();
+  }
+
+  _getFilteredOpenItems() {
+    const open = this._items.filter((i) => i.status === "needs_action");
+    const cart = this._meta.cart || {};
+    if (this._filterMode === "open") {
+      return open.filter((i) => !cart[i.uid]);
+    }
+    if (this._filterMode === "cart") {
+      return open.filter((i) => Boolean(cart[i.uid]));
+    }
+    return open;
+  }
+
   _ensureSubscriptions() {
     if (!this._hass?.connection || !this.isConnected) return;
 
@@ -1962,6 +2077,9 @@ class CartSmartCard extends BaseHTMLElement {
             if (this._collapsedEntity !== resolved) {
               this._loadCollapsedState(resolved);
             }
+            if (this._filterEntity !== resolved) {
+              this._loadFilterState(resolved);
+            }
             if (!this._config.entity && prevDefault !== this._meta.default_entity) {
               this._resubscribeTodo();
             }
@@ -1979,6 +2097,9 @@ class CartSmartCard extends BaseHTMLElement {
     const targetEntity = this._resolveEntity();
     if (this._collapsedEntity !== targetEntity) {
       this._loadCollapsedState(targetEntity);
+    }
+    if (this._filterEntity !== targetEntity) {
+      this._loadFilterState(targetEntity);
     }
     if (!this._todoUnsub || this._subscribedEntity !== targetEntity) {
       this._resubscribeTodo();
@@ -2179,6 +2300,7 @@ class CartSmartCard extends BaseHTMLElement {
         </div>
 
         <div class="banner" id="error-banner" hidden></div>
+        <div id="filter-bar"></div>
         <div id="content"></div>
         <div id="checkout-area"></div>
         <div id="history-area"></div>
@@ -2387,11 +2509,25 @@ class CartSmartCard extends BaseHTMLElement {
       if (existingCompleted.summary !== text) {
         payload.rename = text;
       }
-      await this._callTodo("update_item", payload);
+      const ok = await this._callTodo("update_item", payload);
+      if (ok && this._filterMode === "cart") {
+        this._showToast(`Hinzugefügt: ${text} (im Filter „Abgehakt“ ausgeblendet)`, "Alle", () => {
+          this._setFilterMode("all");
+          this._toast = null;
+          this._renderToast();
+        });
+      }
       return;
     }
 
-    await this._callTodo("add_item", { item: text });
+    const added = await this._callTodo("add_item", { item: text });
+    if (added && this._filterMode === "cart") {
+      this._showToast(`Hinzugefügt: ${text} (im Filter „Abgehakt“ ausgeblendet)`, "Alle", () => {
+        this._setFilterMode("all");
+        this._toast = null;
+        this._renderToast();
+      });
+    }
   }
 
   _flashItem(uid) {
@@ -2787,9 +2923,13 @@ class CartSmartCard extends BaseHTMLElement {
       return;
     }
 
-    const { action, id, uid, summary, color, icon } = actionEl.dataset;
+    const { action, id, uid, summary, color, icon, filter } = actionEl.dataset;
 
     switch (action) {
+      case "set-filter":
+        this._setFilterMode(filter);
+        break;
+
       case "open-export":
         this._openExportModal();
         break;
@@ -3144,6 +3284,7 @@ class CartSmartCard extends BaseHTMLElement {
     if (!this._shellBuilt || this._dragging) return;
     this._renderHeader();
     this._renderError();
+    this._renderFilterBar();
     this._renderContent();
     this._renderCheckout();
     this._renderHistory();
@@ -3190,6 +3331,46 @@ class CartSmartCard extends BaseHTMLElement {
     }
   }
 
+  _renderFilterBar() {
+    const area = this.shadowRoot?.getElementById("filter-bar");
+    if (!area) return;
+    const allOpen = this._items.filter((i) => i.status === "needs_action");
+    if (this._routeMode || !allOpen.length) {
+      area.innerHTML = "";
+      return;
+    }
+
+    const cart = this._meta.cart || {};
+    const checkedCount = allOpen.filter((i) => Boolean(cart[i.uid])).length;
+    const remainingCount = allOpen.length - checkedCount;
+    const options = [
+      { id: "all", label: "Alle", count: allOpen.length },
+      { id: "open", label: "Offen", count: remainingCount },
+      { id: "cart", label: "Abgehakt", count: checkedCount },
+    ];
+
+    area.innerHTML = `
+      <div class="filter-bar" role="group" aria-label="Artikel filtern">
+        ${options
+          .map(
+            (opt) => `
+              <button
+                type="button"
+                class="filter-btn ${this._filterMode === opt.id ? "active" : ""}"
+                data-action="set-filter"
+                data-filter="${opt.id}"
+                aria-pressed="${this._filterMode === opt.id ? "true" : "false"}"
+              >
+                <span>${opt.label}</span>
+                <span class="filter-count">${opt.count}</span>
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
   _renderContent() {
     const container = this.shadowRoot.getElementById("content");
     if (this._routeMode) {
@@ -3211,13 +3392,29 @@ class CartSmartCard extends BaseHTMLElement {
       return;
     }
 
-    const open = this._items.filter((i) => i.status === "needs_action");
-    if (!open.length) {
+    const allOpen = this._items.filter((i) => i.status === "needs_action");
+    if (!allOpen.length) {
       container.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">🛒</div>
           <div class="empty-title">Alles erledigt!</div>
           <div class="empty-sub">Füge oben einen Artikel hinzu oder wähle aus „Schon mal gekauft“.</div>
+        </div>
+      `;
+      return;
+    }
+
+    const open = this._getFilteredOpenItems();
+    if (!open.length) {
+      const isOpenFilter = this._filterMode === "open";
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">${isOpenFilter ? "✅" : "🛒"}</div>
+          <div class="empty-title">${isOpenFilter ? "Alle Artikel sind abgehakt!" : "Noch keine Artikel abgehakt"}</div>
+          <div class="empty-sub">${isOpenFilter ? "Du kannst den Einkauf unten abschließen oder alle Artikel einblenden." : "Tippe Artikel an, um sie in den Wagen zu legen, oder zeige alle Artikel."}</div>
+          <div style="margin-top:10px">
+            <button type="button" class="link-btn" data-action="set-filter" data-filter="all">Alle anzeigen</button>
+          </div>
         </div>
       `;
       return;
@@ -3237,7 +3434,10 @@ class CartSmartCard extends BaseHTMLElement {
         const info = this._getCategoryInfo(catId);
         const collapsed = this._collapsed.has(catId);
         const catInCart = rows.filter((i) => cart[i.uid]).length;
-        const countLabel = catInCart ? `${catInCart}/${rows.length}` : `${rows.length}`;
+        const countLabel =
+          this._filterMode === "all" && catInCart
+            ? `${catInCart}/${rows.length}`
+            : `${rows.length}`;
 
         const rowsHtml = rows
           .map((item) => {
