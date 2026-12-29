@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.1.1
+- **Mehrere Listen anlegen & verwalten**: Über die Listenverwaltung in der Karte lassen sich beliebig viele Einkaufslisten (mit Icon, Name und Sortierung) anlegen, umbenennen, sortieren, wechseln und entfernen — für jede neue Liste wird im Hintergrund automatisch eine eigene Home-Assistant-`local_todo`-Liste angelegt (optional lassen sich auch bereits vorhandene `todo.*`-Listen verknüpfen und beim Entfernen lokale HA-Listen mitlöschen)
+- **Filter „Alle / Offen / Abgehakt“**: Über die Filterleiste lassen sich wahlweise alle Artikel, nur noch offene oder nur bereits abgehakte Artikel anzeigen — die Auswahl bleibt pro Liste beim Neuladen gespeichert (`localStorage`)
+- **Gedrückt halten zum Sortieren**: Artikel und Kategorien müssen am Verschiebe-Griff (`⋮⋮`) erst kurz gedrückt gehalten werden (`350 ms`), bevor der Drag-Modus startet — verhindert versehentliches Verschieben beim Scrollen auf dem Smartphone
+- **Gemerkter Ein-/Ausklapp-Zustand**: Eingeklappte Kategorien werden je Liste im Browser/App-Speicher (`localStorage`) gespeichert und bleiben beim Neuladen der Seite erhalten
+- **Export-/Backup-Button aus der Kopfzeile entfernt**: Der Download-Button in der Karte wurde für eine aufgeräumtere Oberfläche entfernt (der Dienst `cartsmart.export_android` und `/api/cartsmart/export` bleiben weiterhin verfügbar)
+- **Automatisches Cache-Busting**: `card.js` wird beim Laden automatisch mit einem kurzen Content-Hash versehen (`?v=<version>-<hash>`), sodass Browser und Companion App Design-Updates sofort ohne manuelles Cache-Leeren übernehmen
+
+## 2.1.0
+- **Export für CartSmart Android**: Export-Button & Modal in der Karte, authentifizierter Download-Endpunkt (`/api/cartsmart/export`) sowie Dienst `cartsmart.export_android` für kompatible `CartSmartBackup`-v1-JSON-Dateien
+- **Neues Frosted-Glass-Design**: Schwebende Glas-Karten im Hell- und Dunkelmodus, Fortschrittsbalken mit Verlauf, vertikale Kategorie-Farbbalken, Produkt-Emoji-Kacheln und nachgestellte Mengen-Pills
+
 ## 2.0.0
 ### Oberfläche & Bedienung
 - Komplett überarbeitete Lovelace-Karte mit Fortschrittsbalken, einklappbaren Kategorien, Mengen-Badges (z. B. `2 l`, `500g`), Notizen (`description`) und Touch-optimierten Zeilen

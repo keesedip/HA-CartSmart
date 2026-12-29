@@ -77,7 +77,14 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
         data = await store.async_load()
         self.assertEqual(
             data,
-            {"cart": {}, "learned": {}, "order": [], "custom": [], "edits": {}},
+            {
+                "cart": {},
+                "learned": {},
+                "order": [],
+                "custom": [],
+                "edits": {},
+                "lists": [],
+            },
         )
 
     async def test_legacy_migration(self):
@@ -95,6 +102,7 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["cart"], {"u1": True})
         self.assertEqual(data["learned"], {"milch": "Getränke"})
         self.assertEqual(data["order"], ["Getränke", "Obst/Gemüse"])
+        self.assertEqual(data["lists"], [])
 
     async def test_cart_update_and_clear(self):
         store = CartSmartStore(MemoryStorage())
@@ -186,6 +194,95 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(payload["default_entity"], "todo.supermarkt")
         self.assertEqual(payload["export_url"], "/api/cartsmart/export")
+
+    async def test_multi_list_lifecycle_and_normalization(self):
+        normalized = normalize_data(
+            {
+                "lists": [
+                    {"entity_id": "TODO.Einkaufsliste", "name": "Supermarkt", "icon": "🛒", "managed": True},
+                    {"entity_id": "todo.einkaufsliste", "name": "Duplicate"},
+                    {"entity_id": "sensor.not_a_todo", "name": "Invalid"},
+                    {"entity_id": "todo.baumarkt_sued", "name": "", "icon": ""},
+                    "not-a-dict",
+                ]
+            }
+        )
+        self.assertEqual(
+            normalized["lists"],
+            [
+                {
+                    "entity_id": "todo.einkaufsliste",
+                    "name": "Supermarkt",
+                    "icon": "🛒",
+                    "managed": True,
+                },
+                {
+                    "entity_id": "todo.baumarkt_sued",
+                    "name": "Baumarkt Sued",
+                    "icon": "🛒",
+                    "managed": False,
+                },
+            ],
+        )
+
+        store = CartSmartStore(MemoryStorage())
+        await store.async_load()
+
+        # ensure_list adds once and preserves existing metadata
+        self.assertTrue(
+            store.ensure_list(
+                entity_id="todo.einkaufsliste", name="Einkaufsliste", managed=True
+            )
+        )
+        self.assertFalse(
+            store.ensure_list(
+                entity_id="todo.einkaufsliste", name="Geändert", managed=False
+            )
+        )
+        self.assertEqual(store.get_list("todo.einkaufsliste")["name"], "Einkaufsliste")
+
+        # add_list rejects non-todo and duplicates
+        self.assertIsNone(store.add_list(entity_id="light.bad", name="Bad"))
+        self.assertIsNone(store.add_list(entity_id="todo.einkaufsliste", name="Dup"))
+
+        created = store.add_list(
+            entity_id="todo.baumarkt", name="Baumarkt", icon="🔧", managed=True
+        )
+        self.assertEqual(
+            created,
+            {
+                "entity_id": "todo.baumarkt",
+                "name": "Baumarkt",
+                "icon": "🔧",
+                "managed": True,
+            },
+        )
+        store.add_list(entity_id="todo.drogerie", name="Drogerie", icon="🧴", managed=False)
+
+        # update_list renames & updates icon; blank name rejected
+        self.assertIsNone(store.update_list(entity_id="todo.baumarkt", name="   "))
+        updated = store.update_list(entity_id="todo.baumarkt", name="OBI", icon="🛠️")
+        self.assertEqual(updated["name"], "OBI")
+        self.assertEqual(updated["icon"], "🛠️")
+
+        # set_lists_order reorders and preserves any unlisted entities at end
+        self.assertTrue(store.set_lists_order(["todo.drogerie", "todo.missing"]))
+        self.assertEqual(
+            store.list_entity_ids(),
+            ["todo.drogerie", "todo.einkaufsliste", "todo.baumarkt"],
+        )
+        self.assertFalse(
+            store.set_lists_order(["todo.drogerie", "todo.einkaufsliste", "todo.baumarkt"])
+        )
+
+        # remove_list deletes and returns entry
+        removed = store.remove_list("todo.baumarkt")
+        self.assertEqual(removed["entity_id"], "todo.baumarkt")
+        self.assertIsNone(store.remove_list("todo.baumarkt"))
+        self.assertEqual(store.list_entity_ids(), ["todo.drogerie", "todo.einkaufsliste"])
+
+        payload = store.as_payload(default_entity="todo.einkaufsliste")
+        self.assertEqual(len(payload["lists"]), 2)
 
 
 class TestAndroidBackupExport(unittest.TestCase):

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -51,7 +53,13 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
-from .store import CartSmartStore, HEX_COLOR_RE
+from .store import CartSmartStore, DEFAULT_LIST_ICON, HEX_COLOR_RE
+from .todo_lists import (
+    async_create_local_todo_list,
+    async_delete_local_todo_list,
+    async_rename_todo_list,
+    is_local_todo_entity,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +85,7 @@ class CartSmartRuntime:
 
     store: CartSmartStore
     default_entity: str = DEFAULT_LIST
+    refresh_watchers: Callable[[], None] | None = None
 
 
 def _get_runtime(hass: HomeAssistant) -> CartSmartRuntime:
@@ -85,6 +94,16 @@ def _get_runtime(hass: HomeAssistant) -> CartSmartRuntime:
 
 def _notify_frontend(hass: HomeAssistant) -> None:
     async_dispatcher_send(hass, SIGNAL_UPDATED)
+
+
+def _entity_friendly_name(hass: HomeAssistant, entity_id: str) -> str:
+    state = hass.states.get(entity_id)
+    if state is not None:
+        friendly = state.attributes.get("friendly_name")
+        if isinstance(friendly, str) and friendly.strip():
+            return friendly.strip()[:40]
+    slug = entity_id.removeprefix("todo.").replace("_", " ").strip()
+    return (slug.title() if slug else "Liste")[:40]
 
 
 async def _async_get_todo_items(
@@ -260,6 +279,11 @@ class CartSmartExportView(HomeAssistantView):
         )
 
 
+def _card_content_hash(card_path: str) -> str:
+    """Compute a short content hash for cache-busting the static frontend card."""
+    return hashlib.sha256(Path(card_path).read_bytes()).hexdigest()[:8]
+
+
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the HA CartSmart component (storage, static frontend, WS & services)."""
     primary_store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
@@ -276,12 +300,17 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     hass.http.register_view(CartSmartExportView())
 
     integration = await async_get_integration(hass, DOMAIN)
-    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    card_hash = await hass.async_add_executor_job(_card_content_hash, card_path)
+    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}-{card_hash}")
 
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_update)
     websocket_api.async_register_command(hass, ws_checkout)
     websocket_api.async_register_command(hass, ws_undo_checkout)
+    websocket_api.async_register_command(hass, ws_create_list)
+    websocket_api.async_register_command(hass, ws_add_list)
+    websocket_api.async_register_command(hass, ws_update_list)
+    websocket_api.async_register_command(hass, ws_delete_list)
 
     async def handle_checkout_service(call: ServiceCall) -> None:
         runtime = _get_runtime(hass)
@@ -362,22 +391,36 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Watch the configured to-do list and fire events for newly open items."""
+    """Watch all managed to-do lists and fire events for newly open items."""
     entity_id = entry.options.get(
         CONF_ENTITY_ID, entry.data.get(CONF_ENTITY_ID, DEFAULT_LIST)
     )
     runtime = _get_runtime(hass)
     runtime.default_entity = entity_id
+
+    if runtime.store.ensure_list(
+        entity_id=entity_id,
+        name=_entity_friendly_name(hass, entity_id),
+        managed=is_local_todo_entity(hass, entity_id),
+    ):
+        runtime.store.schedule_save()
+
     _notify_frontend(hass)
 
-    known_uids: set[str] | None = None
-    lock = asyncio.Lock()
+    known_uids: dict[str, set[str]] = {}
+    locks: dict[str, asyncio.Lock] = {}
+    unsub_state_listener: Callable[[], None] | None = None
 
-    async def check_list(context: Context | None = None) -> None:
-        nonlocal known_uids
+    def _watched_entities() -> list[str]:
+        return list(
+            dict.fromkeys([runtime.default_entity, *runtime.store.list_entity_ids()])
+        )
+
+    async def check_list(target_entity: str, context: Context | None = None) -> None:
+        lock = locks.setdefault(target_entity, asyncio.Lock())
         async with lock:
             raw_items = await _async_get_todo_items(
-                hass, entity_id, status=["needs_action"]
+                hass, target_entity, status=["needs_action"]
             )
             if raw_items is None:
                 return
@@ -386,20 +429,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 for item in raw_items
                 if isinstance(item.get("uid"), str)
             }
-            if known_uids is not None:
+            prev = known_uids.get(target_entity)
+            if prev is not None:
                 added = [
                     name
                     for uid, name in items.items()
-                    if uid not in known_uids and name
+                    if uid not in prev and name
                 ]
             else:
                 added = []
-            known_uids = set(items)
+            known_uids[target_entity] = set(items)
             if added:
                 hass.bus.async_fire(
                     EVENT_ITEM_ADDED,
                     {
-                        CONF_ENTITY_ID: entity_id,
+                        CONF_ENTITY_ID: target_entity,
                         "item": ", ".join(added),
                         "items": added,
                         "open": len(items),
@@ -408,14 +452,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
 
     async def handle_state_changed(event: Event) -> None:
-        await check_list(event.context)
+        changed_entity = event.data.get("entity_id")
+        if isinstance(changed_entity, str) and changed_entity:
+            await check_list(changed_entity, event.context)
+
+    @callback
+    def refresh_watchers() -> None:
+        nonlocal unsub_state_listener
+        if unsub_state_listener is not None:
+            unsub_state_listener()
+            unsub_state_listener = None
+        entities = _watched_entities()
+        entity_set = set(entities)
+        for stale in list(known_uids):
+            if stale not in entity_set:
+                known_uids.pop(stale, None)
+                locks.pop(stale, None)
+        if entities:
+            unsub_state_listener = async_track_state_change_event(
+                hass, entities, handle_state_changed
+            )
+        if hass.is_running:
+            for ent_id in entities:
+                if ent_id not in known_uids:
+                    hass.async_create_task(check_list(ent_id))
 
     async def handle_started(_: HomeAssistant) -> None:
-        await check_list()
+        for ent_id in _watched_entities():
+            await check_list(ent_id)
 
-    entry.async_on_unload(
-        async_track_state_change_event(hass, [entity_id], handle_state_changed)
-    )
+    runtime.refresh_watchers = refresh_watchers
+    refresh_watchers()
+
+    @callback
+    def cleanup_watchers() -> None:
+        nonlocal unsub_state_listener
+        if runtime.refresh_watchers is refresh_watchers:
+            runtime.refresh_watchers = None
+        if unsub_state_listener is not None:
+            unsub_state_listener()
+            unsub_state_listener = None
+
+    entry.async_on_unload(cleanup_watchers)
     entry.async_on_unload(async_at_started(hass, handle_started))
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
@@ -463,6 +541,7 @@ def ws_subscribe(
         vol.Optional("clear_cart"): vol.Any(bool, [str]),
         vol.Optional("learned"): {str: vol.Any(str, None)},
         vol.Optional("order"): [str],
+        vol.Optional("lists_order"): [str],
         vol.Optional("add_category"): {
             vol.Optional("id"): vol.All(str, vol.Length(min=1, max=40)),
             vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
@@ -506,6 +585,9 @@ def ws_update(
     if "order" in msg:
         changed |= store.set_order(msg["order"])
 
+    if "lists_order" in msg:
+        changed |= store.set_lists_order(msg["lists_order"])
+
     if "add_category" in msg:
         cat = msg["add_category"]
         changed |= store.add_category(
@@ -538,6 +620,247 @@ def ws_update(
         _notify_frontend(hass)
 
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/create_list",
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Optional("icon", default=DEFAULT_LIST_ICON): vol.All(str, vol.Length(max=8)),
+    }
+)
+@websocket_api.async_response
+async def ws_create_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Create a new Home Assistant local_todo list and register it in CartSmart."""
+    name = msg["name"].strip()[:40]
+    if not name:
+        connection.send_error(msg["id"], "invalid_name", "List name must not be empty")
+        return
+
+    entity_id, created_new = await async_create_local_todo_list(
+        hass, name, allow_existing=True
+    )
+    if not entity_id:
+        connection.send_error(
+            msg["id"],
+            "create_failed",
+            "Could not create Home Assistant local_todo list",
+        )
+        return
+
+    runtime = _get_runtime(hass)
+    if runtime.store.get_list(entity_id) is not None:
+        connection.send_error(
+            msg["id"],
+            "already_exists",
+            f"List '{entity_id}' is already managed by CartSmart",
+        )
+        return
+
+    icon = msg.get("icon", DEFAULT_LIST_ICON)
+    entry = runtime.store.add_list(
+        entity_id=entity_id,
+        name=name,
+        icon=icon,
+        managed=is_local_todo_entity(hass, entity_id),
+    )
+    if entry is None:
+        connection.send_error(msg["id"], "create_failed", "Could not register list")
+        return
+
+    if not created_new:
+        await async_rename_todo_list(hass, entity_id, entry["name"])
+
+    await runtime.store.async_save()
+    if runtime.refresh_watchers is not None:
+        runtime.refresh_watchers()
+    _notify_frontend(hass)
+
+    connection.send_result(
+        msg["id"],
+        {"list": entry, "created_ha_list": created_new},
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/add_list",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Optional("name"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Optional("icon", default=DEFAULT_LIST_ICON): vol.All(str, vol.Length(max=8)),
+    }
+)
+@websocket_api.async_response
+async def ws_add_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Link an existing Home Assistant todo.* entity into CartSmart."""
+    entity_id = msg["entity_id"].strip().lower()
+    if not entity_id.startswith("todo.") or hass.states.get(entity_id) is None:
+        connection.send_error(
+            msg["id"], "not_found", f"To-do entity '{entity_id}' not found"
+        )
+        return
+
+    runtime = _get_runtime(hass)
+    if runtime.store.get_list(entity_id) is not None:
+        connection.send_error(
+            msg["id"],
+            "already_exists",
+            f"List '{entity_id}' is already managed by CartSmart",
+        )
+        return
+
+    name = (msg.get("name") or _entity_friendly_name(hass, entity_id)).strip()[:40]
+    icon = msg.get("icon", DEFAULT_LIST_ICON)
+    entry = runtime.store.add_list(
+        entity_id=entity_id,
+        name=name,
+        icon=icon,
+        managed=is_local_todo_entity(hass, entity_id),
+    )
+    if entry is None:
+        connection.send_error(msg["id"], "invalid_entity", "Could not register list")
+        return
+
+    await runtime.store.async_save()
+    if runtime.refresh_watchers is not None:
+        runtime.refresh_watchers()
+    _notify_frontend(hass)
+
+    connection.send_result(msg["id"], {"list": entry})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/update_list",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Optional("name"): vol.All(str, vol.Length(min=1, max=40)),
+        vol.Optional("icon"): vol.All(str, vol.Length(max=8)),
+    }
+)
+@websocket_api.async_response
+async def ws_update_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Rename or change the icon of a CartSmart list (syncs name to HA)."""
+    entity_id = msg["entity_id"].strip().lower()
+    runtime = _get_runtime(hass)
+
+    if runtime.store.get_list(entity_id) is None:
+        connection.send_error(
+            msg["id"], "not_found", f"List '{entity_id}' is not registered in CartSmart"
+        )
+        return
+
+    entry = runtime.store.update_list(
+        entity_id=entity_id,
+        name=msg.get("name"),
+        icon=msg.get("icon"),
+    )
+    if entry is None:
+        connection.send_error(msg["id"], "invalid_name", "Invalid list update")
+        return
+
+    if "name" in msg:
+        await async_rename_todo_list(hass, entity_id, entry["name"])
+
+    await runtime.store.async_save()
+    _notify_frontend(hass)
+    connection.send_result(msg["id"], {"list": entry})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/delete_list",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Optional("delete_ha_list", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_delete_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remove a list from CartSmart and optionally delete its local_todo list in HA."""
+    entity_id = msg["entity_id"].strip().lower()
+    runtime = _get_runtime(hass)
+
+    if runtime.store.get_list(entity_id) is None:
+        connection.send_error(
+            msg["id"], "not_found", f"List '{entity_id}' is not registered in CartSmart"
+        )
+        return
+
+    if len(runtime.store.data["lists"]) <= 1:
+        connection.send_error(
+            msg["id"],
+            "cannot_delete_last_list",
+            "The last remaining list cannot be deleted",
+        )
+        return
+
+    open_items = await _async_get_todo_items(hass, entity_id)
+    if open_items:
+        uids = [
+            item["uid"]
+            for item in open_items
+            if isinstance(item.get("uid"), str)
+        ]
+        runtime.store.clear_cart(uids)
+
+    removed = runtime.store.remove_list(entity_id)
+    if removed is None:
+        connection.send_error(msg["id"], "not_found", "List could not be removed")
+        return
+
+    default_changed = False
+    if runtime.default_entity == entity_id and runtime.store.data["lists"]:
+        runtime.default_entity = runtime.store.data["lists"][0]["entity_id"]
+        default_changed = True
+
+    deleted_ha_list = False
+    if msg.get("delete_ha_list"):
+        deleted_ha_list = await async_delete_local_todo_list(hass, entity_id)
+
+    await runtime.store.async_save()
+    if runtime.refresh_watchers is not None:
+        runtime.refresh_watchers()
+    _notify_frontend(hass)
+
+    if default_changed:
+        for cfg_entry in hass.config_entries.async_entries(DOMAIN):
+            configured = cfg_entry.options.get(
+                CONF_ENTITY_ID, cfg_entry.data.get(CONF_ENTITY_ID)
+            )
+            if configured == entity_id:
+                new_data = {**cfg_entry.data, CONF_ENTITY_ID: runtime.default_entity}
+                new_options = (
+                    {**cfg_entry.options, CONF_ENTITY_ID: runtime.default_entity}
+                    if CONF_ENTITY_ID in cfg_entry.options
+                    else cfg_entry.options
+                )
+                hass.config_entries.async_update_entry(
+                    cfg_entry, data=new_data, options=new_options
+                )
+
+    connection.send_result(
+        msg["id"],
+        {
+            "removed": removed,
+            "deleted_ha_list": deleted_ha_list,
+            "default_entity": runtime.default_entity,
+        },
+    )
 
 
 @websocket_api.websocket_command(

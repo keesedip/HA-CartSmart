@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from .const import FALLBACK_CATEGORY, STORAGE_SAVE_DELAY
 
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+DEFAULT_LIST_ICON = "🛒"
 
 
 class StorageBackend(Protocol):
@@ -25,6 +26,7 @@ def _empty_data() -> dict[str, Any]:
         "order": [],
         "custom": [],
         "edits": {},
+        "lists": [],
     }
 
 
@@ -34,6 +36,20 @@ def _normalize_color(value: Any) -> str | None:
         if HEX_COLOR_RE.match(cleaned):
             return cleaned.lower()
     return None
+
+
+def _normalize_todo_entity_id(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip().lower()
+    if cleaned.startswith("todo.") and len(cleaned) > 5 and " " not in cleaned:
+        return cleaned
+    return None
+
+
+def _fallback_list_name(entity_id: str) -> str:
+    slug = entity_id.removeprefix("todo.").replace("_", " ").strip()
+    return (slug.title() if slug else "Liste")[:40]
 
 
 def normalize_data(raw: Any) -> dict[str, Any]:
@@ -100,17 +116,49 @@ def normalize_data(raw: Any) -> dict[str, Any]:
             if clean_patch:
                 edits[cat_id] = clean_patch
 
+    lists: list[dict[str, Any]] = []
+    seen_lists: set[str] = set()
+    if isinstance(raw.get("lists"), list):
+        for entry in raw["lists"]:
+            if not isinstance(entry, dict):
+                continue
+            entity_id = _normalize_todo_entity_id(entry.get("entity_id"))
+            if not entity_id or entity_id in seen_lists:
+                continue
+            raw_name = entry.get("name")
+            name = (
+                raw_name.strip()[:40]
+                if isinstance(raw_name, str) and raw_name.strip()
+                else _fallback_list_name(entity_id)
+            )
+            raw_icon = entry.get("icon")
+            icon = (
+                raw_icon.strip()[:8]
+                if isinstance(raw_icon, str) and raw_icon.strip()
+                else DEFAULT_LIST_ICON
+            )
+            lists.append(
+                {
+                    "entity_id": entity_id,
+                    "name": name,
+                    "icon": icon,
+                    "managed": bool(entry.get("managed", False)),
+                }
+            )
+            seen_lists.add(entity_id)
+
     return {
         "cart": cart,
         "learned": learned,
         "order": order,
         "custom": custom,
         "edits": edits,
+        "lists": lists,
     }
 
 
 class CartSmartStore:
-    """Manages persistent CartSmart metadata (cart, learned categories, store route)."""
+    """Manages persistent CartSmart metadata (cart, learned categories, store route, lists)."""
 
     def __init__(
         self,
@@ -318,3 +366,137 @@ class CartSmartStore:
         if not patch:
             self._data["edits"].pop(cat_id, None)
         return True
+
+    def get_list(self, entity_id: str) -> dict[str, Any] | None:
+        """Return a copy of the registered list entry for entity_id, or None."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return None
+        for entry in self._data["lists"]:
+            if entry["entity_id"] == cleaned:
+                return copy.deepcopy(entry)
+        return None
+
+    def list_entity_ids(self) -> list[str]:
+        """Return all registered to-do entity IDs in display order."""
+        return [entry["entity_id"] for entry in self._data["lists"]]
+
+    def ensure_list(
+        self,
+        *,
+        entity_id: str,
+        name: str | None = None,
+        icon: str = DEFAULT_LIST_ICON,
+        managed: bool = False,
+    ) -> bool:
+        """Register entity_id if not yet tracked; preserves existing entry if present."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return False
+        if any(entry["entity_id"] == cleaned for entry in self._data["lists"]):
+            return False
+        clean_name = (
+            name.strip()[:40]
+            if isinstance(name, str) and name.strip()
+            else _fallback_list_name(cleaned)
+        )
+        clean_icon = icon.strip()[:8] if isinstance(icon, str) and icon.strip() else DEFAULT_LIST_ICON
+        self._data["lists"].append(
+            {
+                "entity_id": cleaned,
+                "name": clean_name,
+                "icon": clean_icon,
+                "managed": bool(managed),
+            }
+        )
+        return True
+
+    def add_list(
+        self,
+        *,
+        entity_id: str,
+        name: str,
+        icon: str = DEFAULT_LIST_ICON,
+        managed: bool = False,
+    ) -> dict[str, Any] | None:
+        """Add a new list entry; returns the created entry or None if invalid/duplicate."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return None
+        if any(entry["entity_id"] == cleaned for entry in self._data["lists"]):
+            return None
+        clean_name = name.strip()[:40] if isinstance(name, str) else ""
+        if not clean_name:
+            clean_name = _fallback_list_name(cleaned)
+        clean_icon = icon.strip()[:8] if isinstance(icon, str) and icon.strip() else DEFAULT_LIST_ICON
+        entry: dict[str, Any] = {
+            "entity_id": cleaned,
+            "name": clean_name,
+            "icon": clean_icon,
+            "managed": bool(managed),
+        }
+        self._data["lists"].append(entry)
+        return copy.deepcopy(entry)
+
+    def update_list(
+        self,
+        *,
+        entity_id: str,
+        name: str | None = None,
+        icon: str | None = None,
+        managed: bool | None = None,
+    ) -> dict[str, Any] | None:
+        """Update name, icon, or managed flag of a registered list."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return None
+        target = next(
+            (entry for entry in self._data["lists"] if entry["entity_id"] == cleaned),
+            None,
+        )
+        if target is None:
+            return None
+        if name is not None:
+            clean_name = name.strip()[:40]
+            if not clean_name:
+                return None
+            target["name"] = clean_name
+        if icon is not None:
+            target["icon"] = icon.strip()[:8] or DEFAULT_LIST_ICON
+        if managed is not None:
+            target["managed"] = bool(managed)
+        return copy.deepcopy(target)
+
+    def remove_list(self, entity_id: str) -> dict[str, Any] | None:
+        """Remove a registered list and return the removed entry, or None if missing."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return None
+        lists = self._data["lists"]
+        for idx, entry in enumerate(lists):
+            if entry["entity_id"] == cleaned:
+                return copy.deepcopy(lists.pop(idx))
+        return None
+
+    def set_lists_order(self, entity_ids: list[str]) -> bool:
+        """Reorder registered lists according to entity_ids, keeping any unlisted items at the end."""
+        lists = self._data["lists"]
+        if len(lists) <= 1:
+            return False
+        by_id = {entry["entity_id"]: entry for entry in lists}
+        reordered: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for raw_id in entity_ids:
+            cleaned = _normalize_todo_entity_id(raw_id)
+            if cleaned and cleaned in by_id and cleaned not in seen:
+                reordered.append(by_id[cleaned])
+                seen.add(cleaned)
+        for entry in lists:
+            if entry["entity_id"] not in seen:
+                reordered.append(entry)
+                seen.add(entry["entity_id"])
+        if [e["entity_id"] for e in reordered] != [e["entity_id"] for e in lists]:
+            self._data["lists"] = reordered
+            return True
+        return False
+

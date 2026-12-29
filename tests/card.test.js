@@ -6,6 +6,8 @@ import {
   CartSmartCard,
   CartSmartCardEditor,
   DEFAULT_CATEGORIES,
+  DRAG_HOLD_MS,
+  DRAG_CANCEL_PX,
   getItemEmoji,
   buildAndroidBackup,
   buildExportFilename,
@@ -219,5 +221,313 @@ assert.equal(getItemEmoji("Vollkornbrot", "🥖"), "🥖");
 assert.equal(getItemEmoji("500g Hackfleisch", "🥩"), "🥩");
 assert.equal(getItemEmoji("2 l Milch", "🥛"), "🥛");
 assert.equal(getItemEmoji("Unbekanntes Spezialprodukt", "🏷️"), "🏷️");
+
+// 6. Test press-and-hold drag activation & scroll cancellation
+assert.ok(DRAG_HOLD_MS >= 250 && DRAG_HOLD_MS <= 600);
+assert.ok(DRAG_CANCEL_PX >= 5);
+
+{
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch(type, ev) {
+      for (const fn of [...(listeners.get(type) || [])]) fn(ev);
+    },
+  };
+
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (c) => set.add(c),
+      remove: (c) => set.delete(c),
+      contains: (c) => set.has(c),
+    };
+  };
+
+  const makeMockRowAndGrip = (uid) => {
+    const grip = {
+      dataset: { dragType: "item", uid },
+      classList: makeClassList(),
+      addEventListener() {},
+      removeEventListener() {},
+      closest(sel) {
+        if (sel === ".grip") return grip;
+        if (sel === ".item") return row;
+        return null;
+      },
+    };
+    const row = {
+      classList: makeClassList(),
+      previousElementSibling: null,
+      parentNode: {
+        querySelectorAll: () => [row],
+        insertBefore() {},
+      },
+    };
+    return { row, grip };
+  };
+
+  const dragCard = new CartSmartCard();
+  dragCard._render = () => {};
+
+  // 6a. Short tap does not start dragging
+  const t1 = makeMockRowAndGrip("item-1");
+  dragCard._handlePointerDrag({
+    target: t1.grip,
+    pointerId: 1,
+    pointerType: "touch",
+    clientX: 100,
+    clientY: 100,
+  });
+  assert.equal(dragCard._dragging, false);
+  assert.equal(t1.grip.classList.contains("holding"), true);
+  assert.equal(t1.row.classList.contains("dragging"), false);
+  window.dispatch("pointerup", { pointerId: 1 });
+  assert.equal(t1.grip.classList.contains("holding"), false);
+  assert.equal(dragCard._dragging, false);
+
+  // 6b. Moving beyond cancel threshold cancels pending hold (allows scrolling)
+  const t2 = makeMockRowAndGrip("item-2");
+  dragCard._handlePointerDrag({
+    target: t2.grip,
+    pointerId: 2,
+    pointerType: "touch",
+    clientX: 100,
+    clientY: 100,
+  });
+  window.dispatch("pointermove", { pointerId: 2, clientX: 100, clientY: 100 + DRAG_CANCEL_PX + 5 });
+  assert.equal(t2.grip.classList.contains("holding"), false);
+  assert.equal(dragCard._dragging, false);
+
+  // 6c. Holding still for DRAG_HOLD_MS activates dragging
+  const t3 = makeMockRowAndGrip("item-3");
+  dragCard._handlePointerDrag({
+    target: t3.grip,
+    pointerId: 3,
+    pointerType: "touch",
+    clientX: 50,
+    clientY: 50,
+  });
+  await new Promise((r) => setTimeout(r, DRAG_HOLD_MS + 40));
+  assert.equal(dragCard._dragging, true);
+  assert.equal(t3.grip.classList.contains("holding"), false);
+  assert.equal(t3.row.classList.contains("dragging"), true);
+  window.dispatch("pointerup", { pointerId: 3 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(dragCard._dragging, false);
+  assert.equal(t3.row.classList.contains("dragging"), false);
+}
+
+// 7. Test persistent collapsed category state per entity across reloads
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  const firstCard = new CartSmartCard();
+  firstCard._renderContent = () => {};
+  firstCard.setConfig({ entity: "todo.einkaufsliste" });
+  assert.deepEqual([...firstCard._collapsed], []);
+
+  await firstCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Obst/Gemüse" } }),
+    },
+  });
+  await firstCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Kühltheke" } }),
+    },
+  });
+  assert.deepEqual([...firstCard._collapsed], ["Obst/Gemüse", "Kühltheke"]);
+
+  // Reloading creates a fresh card instance that restores the exact collapsed categories
+  const reloadedCard = new CartSmartCard();
+  reloadedCard.setConfig({ entity: "todo.einkaufsliste" });
+  assert.deepEqual([...reloadedCard._collapsed], ["Obst/Gemüse", "Kühltheke"]);
+
+  // A different list entity keeps its own separate collapsed state
+  const otherListCard = new CartSmartCard();
+  otherListCard.setConfig({ entity: "todo.drogerie" });
+  assert.deepEqual([...otherListCard._collapsed], []);
+
+  // Re-expanding both categories clears the stored entry
+  reloadedCard._renderContent = () => {};
+  await reloadedCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Obst/Gemüse" } }),
+    },
+  });
+  await reloadedCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "toggle-group", id: "Kühltheke" } }),
+    },
+  });
+  assert.equal(localStorage.getItem("cartsmart:collapsed:todo.einkaufsliste"), null);
+}
+
+// 8. Test persistent item filter mode (all / open / cart) per entity across reloads
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  const cardA = new CartSmartCard();
+  cardA._renderFilterBar = () => {};
+  cardA._renderContent = () => {};
+  cardA.setConfig({ entity: "todo.einkaufsliste" });
+  cardA._items = [
+    { uid: "1", summary: "Milch", status: "needs_action" },
+    { uid: "2", summary: "Brot", status: "needs_action" },
+    { uid: "3", summary: "Äpfel", status: "needs_action" },
+    { uid: "4", summary: "Kaffee", status: "completed" },
+  ];
+  cardA._meta = { cart: { "1": true }, learned: {}, order: [], custom: [], edits: {} };
+
+  assert.equal(cardA._filterMode, "all");
+  assert.deepEqual(
+    cardA._getFilteredOpenItems().map((i) => i.uid),
+    ["1", "2", "3"]
+  );
+
+  await cardA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "open" } }) },
+  });
+  assert.equal(cardA._filterMode, "open");
+  assert.deepEqual(
+    cardA._getFilteredOpenItems().map((i) => i.uid),
+    ["2", "3"]
+  );
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), "open");
+
+  // Reloaded card restores "open" filter
+  const reloadedA = new CartSmartCard();
+  reloadedA.setConfig({ entity: "todo.einkaufsliste" });
+  assert.equal(reloadedA._filterMode, "open");
+
+  // Switching to "cart" shows only checked-off items and persists
+  reloadedA._renderFilterBar = () => {};
+  reloadedA._renderContent = () => {};
+  reloadedA._items = cardA._items;
+  reloadedA._meta = cardA._meta;
+  await reloadedA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "cart" } }) },
+  });
+  assert.equal(reloadedA._filterMode, "cart");
+  assert.deepEqual(
+    reloadedA._getFilteredOpenItems().map((i) => i.uid),
+    ["1"]
+  );
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), "cart");
+
+  // Other entity keeps independent default "all"
+  const cardB = new CartSmartCard();
+  cardB.setConfig({ entity: "todo.drogerie" });
+  assert.equal(cardB._filterMode, "all");
+
+  // Corrupt stored value safely falls back to "all"
+  localStorage.setItem("cartsmart:filter:todo.drogerie", "invalid");
+  const cardBReloaded = new CartSmartCard();
+  cardBReloaded.setConfig({ entity: "todo.drogerie" });
+  assert.equal(cardBReloaded._filterMode, "all");
+
+  // Resetting to "all" clears localStorage key
+  await reloadedA._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-filter", filter: "all" } }) },
+  });
+  assert.equal(localStorage.getItem("cartsmart:filter:todo.einkaufsliste"), null);
+}
+
+// 9. Test multi-list switching, persistence, deletion fallback, and show_lists flag
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  // Regression guard: backup/export button stays removed from card header
+  assert.equal(cardSrc.includes('id="export-btn"'), false);
+
+  const multiLists = [
+    { entity_id: "todo.einkaufsliste", name: "Supermarkt", icon: "🛒", managed: true },
+    { entity_id: "todo.baumarkt", name: "Baumarkt", icon: "🔧", managed: true },
+    { entity_id: "todo.drogerie", name: "Drogerie", icon: "🧴", managed: false },
+  ];
+
+  const mCard = new CartSmartCard();
+  let resubCount = 0;
+  mCard._render = () => {};
+  mCard._resubscribeTodo = () => {
+    resubCount += 1;
+  };
+  mCard.setConfig({ entity: "todo.einkaufsliste" });
+  mCard._meta = {
+    default_entity: "todo.einkaufsliste",
+    cart: {},
+    learned: {},
+    order: [],
+    custom: [],
+    edits: {},
+    lists: multiLists,
+  };
+
+  assert.equal(mCard._resolveEntity(), "todo.einkaufsliste");
+  assert.equal(mCard._getDisplayTitle(), "Supermarkt");
+  assert.equal(mCard._getManagedLists().length, 3);
+
+  // Save per-list filter state on list 1, then switch to list 2
+  mCard._renderFilterBar = () => {};
+  mCard._renderContent = () => {};
+  mCard._setFilterMode("open");
+  assert.equal(mCard._filterMode, "open");
+
+  await mCard._handleClick({
+    target: {
+      closest: () => ({ dataset: { action: "switch-list", entity: "todo.baumarkt" } }),
+    },
+  });
+  assert.equal(mCard._resolveEntity(), "todo.baumarkt");
+  assert.equal(mCard._getDisplayTitle(), "Baumarkt");
+  assert.equal(resubCount, 1);
+  assert.equal(mCard._filterMode, "all");
+  assert.equal(
+    localStorage.getItem("cartsmart:active_list:todo.einkaufsliste"),
+    "todo.baumarkt"
+  );
+
+  // Reloading restores the last active list
+  const reloadedMulti = new CartSmartCard();
+  reloadedMulti.setConfig({ entity: "todo.einkaufsliste" });
+  reloadedMulti._meta = { ...mCard._meta };
+  assert.equal(reloadedMulti._resolveEntity(), "todo.baumarkt");
+  assert.equal(reloadedMulti._getDisplayTitle(), "Baumarkt");
+
+  // If the active list is deleted from metadata, card gracefully falls back to first remaining list
+  reloadedMulti._meta = {
+    ...mCard._meta,
+    lists: multiLists.filter((l) => l.entity_id !== "todo.baumarkt"),
+  };
+  assert.equal(reloadedMulti._resolveEntity(), "todo.einkaufsliste");
+
+  // show_lists: false pins the card to its configured entity even if another list was persisted
+  const pinnedCard = new CartSmartCard();
+  pinnedCard.setConfig({ entity: "todo.einkaufsliste", show_lists: false });
+  pinnedCard._meta = { ...mCard._meta };
+  assert.equal(pinnedCard._resolveEntity(), "todo.einkaufsliste");
+}
 
 console.log("card.test.js: all checks ok");

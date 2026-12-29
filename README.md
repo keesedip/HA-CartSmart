@@ -41,6 +41,7 @@
 ---
 
 ## Features
+- **Multiple lists backed by HA to-do lists** — create, rename, icon-customize, reorder, switch, and delete multiple shopping lists directly in the card; each new list automatically creates a dedicated Home Assistant `local_todo` list in the background (existing `todo.*` lists can also be linked)
 - **Local automatic categorization** — 17 built-in categories with icons, colors, and a comprehensive German grocery dictionary (100% local, no cloud or AI)
 - **Live category preview & autocomplete** — see the matched category while typing, override it with one tap before adding, or pick from previously bought suggestions
 - **Smart quantity badges & item notes** — leading and trailing quantities (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) render as clean badges; optional notes sync via the standard `todo` item `description`
@@ -48,7 +49,7 @@
 - **Full category & store route manager** — reorder aisles via **Drag & Drop** or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
 - **Shopping cart & checkout with Undo** — progress bar, collapsible aisles, touch-friendly rows, "Clear cart", and "Complete shopping trip" with a 6-second **Undo** toast
 - **Visual Lovelace Card Editor & Sections support** — configure every card option directly in the Home Assistant UI (`cartsmart-card-editor`) with native Sections grid layout (`getGridOptions`)
-- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) directly from the card header or via `cartsmart.export_android`
+- **Export for CartSmart Android** — export the current list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
 - **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event, and push notification blueprint with optional sender exclusion
 
 ---
@@ -104,7 +105,8 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 |---|---|---|---|
 | `entity` | `string` | Integration list | Home Assistant `todo.*` entity |
 | `title` | `string` | Entity friendly name | Optional custom header title |
-| `show_header` | `boolean` | `true` | Show header, open/in-cart count badges, progress bar, and store route toggle |
+| `show_header` | `boolean` | `true` | Show header, open/in-cart count badges, progress bar, and header action buttons |
+| `show_lists` | `boolean` | `true` | Show multi-list switcher bar and list manager (create/manage/switch lists) |
 | `show_history` | `boolean` | `true` | Show the "Schon mal gekauft" (previously bought) quick-add section |
 | `tap_row_to_check` | `boolean` | `true` | Tap anywhere on a row to toggle its "in cart" status |
 | `compact` | `boolean` | `false` | Reduce row spacing for dense dashboards |
@@ -119,10 +121,11 @@ If `entity` is omitted, the card automatically uses the list configured in the H
 | **Put in / remove from cart** | Tap the item row or its circular check button |
 | **Complete shopping trip** | Tap **Einkauf abschließen** below the list — a toast lets you undo for 6 seconds. Tap **Leeren** to clear cart marks without completing |
 | **Edit item, note, or category** | Tap the pencil icon (`✎`) to open the edit dialog — rename, add a note (e.g. `Bio 3,5 %`), switch category, reset a learned category, or delete |
-| **Sort items inside an aisle** | Drag the `⋮⋮` handle |
-| **Collapse / expand an aisle** | Tap the category header |
+| **Sort items inside an aisle** | Press and hold the `⋮⋮` handle, then drag |
+| **Filter by status** | Switch between **Alle**, **Offen**, and **Abgehakt** in the filter bar — remembered per list across reloads |
+| **Collapse / expand an aisle** | Tap the category header — remembered per list across reloads |
+| **Create & manage multiple lists** | Tap the lists icon in the top-right header: create new lists with custom icons (automatically creates a dedicated HA `local_todo` list), link existing `todo.*` lists, rename, reorder, or delete; when multiple lists exist, a tab bar lets you switch with one tap |
 | **Reorder store route & edit categories** | Tap the route icon in the top-right header: drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
-| **Export for CartSmart Android** | Tap the download icon in the top-right header, optionally include history and store route/categories, then download, share, or copy the JSON file — import in CartSmart Android under **Settings → Offline-Sync & Backup** |
 | **Re-add a previously bought item** | Tap any chip under **Schon mal gekauft** (tap **Alle** to expand beyond 10 items) |
 
 ### Duplicate & Quantity Handling

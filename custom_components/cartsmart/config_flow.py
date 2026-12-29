@@ -1,21 +1,16 @@
 """Config and options flow for HA CartSmart."""
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er, selector
-from homeassistant.util import slugify
+from homeassistant.helpers import selector
 
 from .const import CONF_ENTITY_ID, DEFAULT_LIST, DEFAULT_NAME, DOMAIN
-
-CREATE_ENTITY_TIMEOUT_STEPS = 40
-CREATE_ENTITY_POLL_INTERVAL = 0.05
+from .todo_lists import async_create_local_todo_list
 
 
 def _build_list_schema(default: str | None) -> vol.Schema:
@@ -72,7 +67,7 @@ class CartSmartConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not name:
                 errors["name"] = "invalid_name"
             else:
-                entity_id = await self._async_create_list(name)
+                entity_id, _ = await async_create_local_todo_list(self.hass, name)
                 if entity_id:
                     return self._finish(entity_id)
                 errors["base"] = "create_failed"
@@ -90,41 +85,6 @@ class CartSmartConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title="HA CartSmart",
             data={CONF_ENTITY_ID: entity_id},
         )
-
-    async def _async_create_list(self, name: str) -> str | None:
-        """Create a Local To-do list or reuse an existing one with the same slug."""
-        result = await self.hass.config_entries.flow.async_init(
-            "local_todo",
-            context={"source": config_entries.SOURCE_USER},
-            data={"todo_list_name": name},
-        )
-        if result["type"] == FlowResultType.CREATE_ENTRY:
-            entry = result["result"]
-        else:
-            target_slug = slugify(name)
-            entry = next(
-                (
-                    e
-                    for e in self.hass.config_entries.async_entries("local_todo")
-                    if e.data.get("storage_key") == target_slug
-                ),
-                None,
-            )
-
-        if entry is None:
-            return None
-
-        registry = er.async_get(self.hass)
-        for _ in range(CREATE_ENTITY_TIMEOUT_STEPS):
-            entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-            entity_id = next(
-                (e.entity_id for e in entities if e.domain == "todo"), None
-            )
-            if entity_id:
-                return entity_id
-            await asyncio.sleep(CREATE_ENTITY_POLL_INTERVAL)
-
-        return None
 
     @staticmethod
     @callback

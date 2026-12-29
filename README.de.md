@@ -41,6 +41,7 @@
 ---
 
 ## Funktionen
+- **Mehrere Listen mit eigenen HA-To-do-Listen** — beliebig viele Listen (z. B. Supermarkt, Baumarkt, Drogerie) direkt in der Karte anlegen, mit Icon versehen, umbenennen, sortieren, wechseln und entfernen; im Hintergrund legt CartSmart automatisch eigene Home-Assistant-`local_todo`-Listen an
 - **Automatische lokale Kategorisierung** — 17 Standardkategorien mit Icons, Farben und umfangreicher deutscher Wortliste (100 % lokal, ohne Cloud oder KI)
 - **Live-Kategorievorschau & Autovervollständigung** — erkannte Kategorie direkt beim Tippen sehen, bei Bedarf mit einem Tipp vorab ändern oder Vorschläge aus „Schon mal gekauft“ übernehmen
 - **Mengen-Badges & Artikelnotizen** — voran- und nachgestellte Mengen (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) werden sauber als Badge dargestellt; optionale Notizen werden im Standardfeld `description` der To-do-Liste gespeichert
@@ -48,7 +49,7 @@
 - **Komplette Ladenweg- & Kategorieverwaltung** — Kategorien per **Drag & Drop** oder `▲`/`▼` sortieren, eigene Kategorien mit 18 Farben & Emoji-Auswahl anlegen, Standardkategorien bearbeiten, ausblenden, wiederherstellen oder zurücksetzen
 - **Einkaufswagen & Abschluss mit Rückgängig** — Fortschrittsbalken, einklappbare Kategorien, daumenfreundliche Zeilen, „Leeren“-Taste und „Einkauf abschließen“ mit 6-Sekunden-**Rückgängig**-Toast
 - **Visueller Karten-Editor & Sections-Layout** — alle Kartenoptionen direkt in der Home-Assistant-Oberfläche konfigurierbar (`cartsmart-card-editor`) inkl. nativer Grid-Unterstützung (`getGridOptions`)
-- **Export für CartSmart Android** — aktuelle Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen mit einem Tipp als importierbare JSON-Datei für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) herunterladen, teilen oder per Aktion `cartsmart.export_android` erstellen
+- **Export für CartSmart Android** — aktuelle Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen als importierbare JSON-Datei für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) per Aktion `cartsmart.export_android` oder Endpunkt `/api/cartsmart/export` erstellen
 - **Home-Assistant-Dienste, Events & Blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, Ereignis `cartsmart_item_added` und Push-Blueprint mit optionalem Ausschluss des Absenders
 
 ---
@@ -104,7 +105,8 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 |---|---|---|---|
 | `entity` | `string` | Liste der Integration | Home-Assistant-Entität (`todo.*`) |
 | `title` | `string` | Anzeigename der Liste | Optionaler eigener Kartentitel |
-| `show_header` | `boolean` | `true` | Kopfzeile, Artikel-/Wagen-Badges, Fortschrittsbalken und Ladenweg-Taste anzeigen |
+| `show_header` | `boolean` | `true` | Kopfzeile, Artikel-/Wagen-Badges, Fortschrittsbalken und Aktions-Tasten anzeigen |
+| `show_lists` | `boolean` | `true` | Listenauswahl-Leiste und Listenverwaltung (mehrere Listen anlegen/wechseln) anzeigen |
 | `show_history` | `boolean` | `true` | Bereich „Schon mal gekauft“ unter der Liste anzeigen |
 | `tap_row_to_check` | `boolean` | `true` | Ganze Zeile antippen legt den Artikel in den Wagen |
 | `compact` | `boolean` | `false` | Kompaktere Zeilenhöhe für dichte Dashboards |
@@ -119,10 +121,11 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **In den Wagen legen / entfernen** | Zeile oder Kreis antippen |
 | **Einkauf abschließen** | **Einkauf abschließen** antippen — ein Toast erlaubt 6 Sekunden lang „Rückgängig“. **Leeren** entfernt nur die Wagen-Markierungen |
 | **Artikel, Notiz oder Kategorie bearbeiten** | Stift-Symbol (`✎`) antippen — öffnet das Bearbeitungs-Modal für Name, Notiz (z. B. `Bio 3,5 %`), Kategorie, Zurücksetzen oder Löschen |
-| **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` ziehen |
-| **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen |
-| **Ladenweg & Kategorien verwalten** | Listen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
-| **Für CartSmart Android exportieren** | Download-Symbol oben rechts antippen, optional Verlauf sowie Ladenweg/Kategorien auswählen und JSON-Datei herunterladen, teilen oder kopieren — in CartSmart Android unter **Einstellungen → Offline-Sync & Backup** importieren |
+| **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` kurz gedrückt halten und ziehen |
+| **Nach Status filtern** | Über die Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** wechseln — die Auswahl bleibt pro Liste gespeichert |
+| **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen — der Zustand bleibt beim Neuladen pro Liste gespeichert |
+| **Mehrere Listen anlegen & verwalten** | Listen-Symbol oben rechts antippen: neue Listen mit Icon anlegen (erstellt automatisch eine eigene HA-`local_todo`-Liste), vorhandene `todo.*`-Listen verknüpfen, umbenennen, sortieren oder entfernen; bei mehreren Listen erscheint zusätzlich eine Tab-Leiste zum schnellen Wechseln |
+| **Ladenweg & Kategorien verwalten** | Routen-Symbol oben rechts antippen: Kategorien per Drag & Drop oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |
 
 ### Duplikate & Mengenangaben
