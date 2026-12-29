@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "HA CartSmart",
-        "description": "HA CartSmart adds automatic categories, store route ordering, and shopping cart tracking on top of a standard Home Assistant to-do list so voice assistants and automations keep working.\n\nWould you like to create a new list or connect an existing one?",
+        "description": "HA CartSmart adds multiple lists, automatic categories, store route ordering, and shopping cart tracking on top of standard Home Assistant to-do lists so voice assistants and automations keep working.\n\nWould you like to create a new default list or connect an existing one?",
         "menu_options": {
           "new": "Create a new list",
           "existing": "Use an existing list"
@@ -11,7 +11,7 @@
       },
       "new": {
         "title": "Create a new list",
-        "description": "Creates a new Local To-do list (or reuses an existing one with the same name) and links HA CartSmart to it.",
+        "description": "Creates a new Local To-do list (or reuses an existing one with the same name) and links HA CartSmart to it. Additional lists can be created anytime inside the dashboard card.",
         "data": {
           "name": "List name"
         },
@@ -21,7 +21,7 @@
       },
       "existing": {
         "title": "Use an existing list",
-        "description": "Select the to-do list HA CartSmart should monitor for new items and use as the default for cards. Existing items are not modified.",
+        "description": "Select the default to-do list for HA CartSmart. Additional lists can be created or linked later inside the dashboard card. Existing items are not modified.",
         "data": {
           "entity_id": "To-do list"
         },
@@ -35,19 +35,19 @@
       "invalid_name": "Please enter a valid list name."
     },
     "abort": {
-      "already_configured": "HA CartSmart is already configured. Use 'Configure' to change the linked to-do list."
+      "already_configured": "HA CartSmart is already configured. Use 'Configure' to change the default to-do list."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "HA CartSmart settings",
-        "description": "Choose the to-do list monitored for cartsmart_item_added events and used as the default for CartSmart dashboard cards without an explicit entity.",
+        "description": "Choose the default to-do list used by CartSmart dashboard cards without an explicit entity. Additional lists can be created and managed directly in the card (all managed lists fire cartsmart_item_added events).",
         "data": {
-          "entity_id": "To-do list"
+          "entity_id": "Default to-do list"
         },
         "data_description": {
-          "entity_id": "Changing this reloads HA CartSmart and updates all cards using the default list."
+          "entity_id": "Changing this reloads HA CartSmart and updates cards using the default list."
         }
       }
     }
