@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.2.0
+- **Eigene Kategorien pro Liste**: Jede Einkaufsliste kann wahlweise die gemeinsamen Standard-Kategorien nutzen oder komplett eigene Kategorien (inkl. eigener Reihenfolge, Farben, Icons und gelernter Artikel-Zuordnungen) definieren
+  - Beim Anlegen einer neuen Liste oder jederzeit unter **Ladenweg & Kategorien** lässt sich zwischen **Standard (geteilt)**, **Eigene Kategorien (leer starten — ideal für Baumarkt, Drogerie, Urlaub)** und **Vorlage kopieren** wählen
+  - Option **„17 Supermarkt-Standardkategorien einbeziehen“** pro Liste umschaltbar; beim Löschen einer Liste oder Zurückwechseln auf Standard werden die listenbezogenen Kategorien sauber aufgeräumt
+  - Auch der CartSmart-Android-Export (`cartsmart.export_android` / `/api/cartsmart/export`) berücksichtigt automatisch die jeweiligen Kategorien der exportierten Liste
+
 ## 2.1.1
 - **Mehrere Listen anlegen & verwalten**: Über die Listenverwaltung in der Karte lassen sich beliebig viele Einkaufslisten (mit Icon, Name und Sortierung) anlegen, umbenennen, sortieren, wechseln und entfernen — für jede neue Liste wird im Hintergrund automatisch eine eigene Home-Assistant-`local_todo`-Liste angelegt (optional lassen sich auch bereits vorhandene `todo.*`-Listen verknüpfen und beim Entfernen lokale HA-Listen mitlöschen)
 - **Filter „Alle / Offen / Abgehakt“**: Über die Filterleiste lassen sich wahlweise alle Artikel, nur noch offene oder nur bereits abgehakte Artikel anzeigen — die Auswahl bleibt pro Liste beim Neuladen gespeichert (`localStorage`)

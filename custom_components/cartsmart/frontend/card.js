@@ -2024,6 +2024,79 @@ select:focus-visible {
   font-size: 0.78rem;
   color: var(--cs-muted);
 }
+
+/* Per-list Category Scope Switcher */
+.scope-toggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-glass-border);
+  margin-bottom: 10px;
+}
+
+.scope-btn {
+  flex: 1;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cs-muted);
+  white-space: nowrap;
+}
+
+.scope-btn:hover {
+  color: var(--cs-text);
+  background: color-mix(in srgb, var(--cs-base) 45%, transparent);
+}
+
+.scope-btn.active {
+  background: linear-gradient(135deg, #279465 0%, #34a876 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(39, 148, 101, 0.28);
+}
+
+.scope-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.scope-actions > button {
+  flex: 1;
+  min-width: 150px;
+  font-size: 0.82rem;
+}
+
+.scope-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--cs-text);
+  cursor: pointer;
+  margin-top: 2px;
+}
+
+.scope-checkbox input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--cs-accent);
+  flex-shrink: 0;
+}
+
+.list-badge.custom-cat {
+  background: color-mix(in srgb, #5c89d6 18%, transparent);
+  color: color-mix(in srgb, #5c89d6 75%, var(--cs-text));
+}
+
+.list-cat-mode-row {
+  margin-top: 8px;
+}
 `;
 
 const BaseHTMLElement = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
@@ -2042,7 +2115,15 @@ class CartSmartCard extends BaseHTMLElement {
       compact: false,
     };
     this._items = [];
-    this._meta = { cart: {}, learned: {}, order: [], custom: [], edits: {}, lists: [] };
+    this._meta = {
+      cart: {},
+      learned: {},
+      order: [],
+      custom: [],
+      edits: {},
+      lists: [],
+      list_categories: {},
+    };
     this._subscribedEntity = null;
     this._todoUnsub = null;
     this._metaUnsub = null;
@@ -2055,6 +2136,7 @@ class CartSmartCard extends BaseHTMLElement {
     this._editingListEntity = null;
     this._pendingDeleteList = null;
     this._pendingDeleteHaList = true;
+    this._listFormError = null;
     this._listBusy = false;
     this._lastListTabsKey = null;
     this._collapsed = new Set();
@@ -2072,6 +2154,7 @@ class CartSmartCard extends BaseHTMLElement {
     this._editingCategoryId = null;
     this._selectedColor = COLOR_PALETTE[0];
     this._pendingDeleteCategory = null;
+    this._pendingResetListCats = false;
     this._pendingCategoryOverride = null;
     this._showQuickCatPicker = false;
     this._suggestionIndex = -1;
@@ -2298,6 +2381,9 @@ class CartSmartCard extends BaseHTMLElement {
       this._items = [];
       this._showAllHistory = false;
       this._editingItem = null;
+      this._editingCategoryId = null;
+      this._pendingDeleteCategory = null;
+      this._pendingResetListCats = false;
       this._resubscribeTodo();
     }
     this._render();
@@ -2416,6 +2502,7 @@ class CartSmartCard extends BaseHTMLElement {
               custom: [],
               edits: {},
               lists: [],
+              list_categories: {},
               ...msg,
             };
             if (
@@ -2513,6 +2600,30 @@ class CartSmartCard extends BaseHTMLElement {
     }
   }
 
+  async _updateCategoryMeta(payload) {
+    const entityId = this._resolveEntity();
+    if (this._hasCustomCategories(entityId)) {
+      await this._updateMeta({ entity_id: entityId, ...payload });
+    } else {
+      await this._updateMeta(payload);
+    }
+  }
+
+  async _setListCategoriesMode({ mode, useBuiltins, copyFromGlobal = false }) {
+    const entityId = this._resolveEntity();
+    const cfg = { entity_id: entityId, mode };
+    if (typeof useBuiltins === "boolean") {
+      cfg.use_builtins = useBuiltins;
+    }
+    if (copyFromGlobal) {
+      cfg.copy_from_global = true;
+    }
+    this._editingCategoryId = null;
+    this._pendingDeleteCategory = null;
+    this._pendingResetListCats = false;
+    await this._updateMeta({ list_categories_mode: cfg });
+  }
+
   async _callTodo(service, data) {
     try {
       await this._hass.callService("todo", service, data, {
@@ -2525,8 +2636,35 @@ class CartSmartCard extends BaseHTMLElement {
     }
   }
 
+  _hasCustomCategories(entityId = this._resolveEntity()) {
+    const map = this._meta.list_categories;
+    return Boolean(map && typeof map === "object" && Object.hasOwn(map, entityId));
+  }
+
+  _getCategoryScope(entityId = this._resolveEntity()) {
+    const perList = this._meta.list_categories?.[entityId];
+    if (perList && typeof perList === "object") {
+      return {
+        isCustom: true,
+        useBuiltins: perList.use_builtins !== false,
+        custom: Array.isArray(perList.custom) ? perList.custom : [],
+        order: Array.isArray(perList.order) ? perList.order : [],
+        edits: perList.edits && typeof perList.edits === "object" ? perList.edits : {},
+        learned: perList.learned && typeof perList.learned === "object" ? perList.learned : {},
+      };
+    }
+    return {
+      isCustom: false,
+      useBuiltins: true,
+      custom: Array.isArray(this._meta.custom) ? this._meta.custom : [],
+      order: Array.isArray(this._meta.order) ? this._meta.order : [],
+      edits: this._meta.edits && typeof this._meta.edits === "object" ? this._meta.edits : {},
+      learned: this._meta.learned && typeof this._meta.learned === "object" ? this._meta.learned : {},
+    };
+  }
+
   _getCustomCategories() {
-    return Array.isArray(this._meta.custom) ? this._meta.custom : [];
+    return this._getCategoryScope().custom;
   }
 
   _getCategoryId(cat) {
@@ -2534,15 +2672,16 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _getAllCategoryIds() {
-    const builtins = DEFAULT_CATEGORIES.map((c) => c.id).filter(
-      (id) => id !== FALLBACK_CATEGORY
-    );
-    const customIds = this._getCustomCategories().map((c) => this._getCategoryId(c));
+    const scope = this._getCategoryScope();
+    const builtins = scope.useBuiltins
+      ? DEFAULT_CATEGORIES.map((c) => c.id).filter((id) => id !== FALLBACK_CATEGORY)
+      : [];
+    const customIds = scope.custom.map((c) => this._getCategoryId(c));
     return [...builtins, ...customIds, FALLBACK_CATEGORY];
   }
 
   _isCategoryHidden(id) {
-    return Boolean(this._meta.edits?.[id]?.hidden);
+    return Boolean(this._getCategoryScope().edits?.[id]?.hidden);
   }
 
   _isBuiltinCategory(id) {
@@ -2550,13 +2689,14 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _hasBuiltinEdits(id) {
-    const edit = this._meta.edits?.[id];
+    const edit = this._getCategoryScope().edits?.[id];
     return Boolean(edit && (edit.name || edit.icon || edit.color));
   }
 
   _getOrderedCategories() {
+    const scope = this._getCategoryScope();
     const visible = this._getAllCategoryIds().filter((id) => !this._isCategoryHidden(id));
-    const savedOrder = Array.isArray(this._meta.order) ? this._meta.order : [];
+    const savedOrder = scope.order;
     const ordered = savedOrder.filter((id) => visible.includes(id));
 
     for (const id of visible) {
@@ -2569,9 +2709,10 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _getCategoryInfo(id) {
+    const scope = this._getCategoryScope();
     if (this._isBuiltinCategory(id)) {
       const base = DEFAULT_CATEGORY_MAP[id];
-      const edit = this._meta.edits?.[id] || {};
+      const edit = scope.edits?.[id] || {};
       return {
         id,
         name: edit.name || base.id,
@@ -2580,7 +2721,7 @@ class CartSmartCard extends BaseHTMLElement {
       };
     }
 
-    const customList = this._getCustomCategories();
+    const customList = scope.custom;
     const index = customList.findIndex((c) => this._getCategoryId(c) === id);
     const found = customList[index];
     if (!found) {
@@ -2597,11 +2738,15 @@ class CartSmartCard extends BaseHTMLElement {
 
   _getItemCategory(summary) {
     const itemKey = normalizeKey(summary);
+    const scope = this._getCategoryScope();
     const ordered = this._getOrderedCategories();
-    const learned = this._meta.learned?.[itemKey];
+    const learned = scope.learned?.[itemKey];
     if (learned && ordered.includes(learned)) return learned;
-    const guessed = guessCategory(itemKey);
-    return ordered.includes(guessed) ? guessed : FALLBACK_CATEGORY;
+    if (scope.useBuiltins) {
+      const guessed = guessCategory(itemKey);
+      if (ordered.includes(guessed)) return guessed;
+    }
+    return FALLBACK_CATEGORY;
   }
 
   _getDisplayTitle() {
@@ -2841,7 +2986,7 @@ class CartSmartCard extends BaseHTMLElement {
 
     const itemKey = normalizeKey(text);
     if (overrideCat && itemKey) {
-      await this._updateMeta({ learned: { [itemKey]: overrideCat } });
+      await this._updateCategoryMeta({ learned: { [itemKey]: overrideCat } });
     }
 
     const existingOpen = this._items.find(
@@ -3000,17 +3145,18 @@ class CartSmartCard extends BaseHTMLElement {
     const selectedCat = root.getElementById("modal-item-cat")?.value;
     if (!newName) return;
 
+    const scope = this._getCategoryScope();
     const oldKey = normalizeKey(item.summary);
     const newKey = normalizeKey(newName);
-    const autoCat = guessCategory(newKey);
-    const hadLearned = Boolean(this._meta.learned?.[newKey] || this._meta.learned?.[oldKey]);
+    const autoCat = scope.useBuiltins ? guessCategory(newKey) : FALLBACK_CATEGORY;
+    const hadLearned = Boolean(scope.learned?.[newKey] || scope.learned?.[oldKey]);
 
     if (selectedCat && (selectedCat !== autoCat || hadLearned)) {
       const learnedPatch = { [newKey]: selectedCat };
-      if (oldKey && oldKey !== newKey && this._meta.learned?.[oldKey]) {
+      if (oldKey && oldKey !== newKey && scope.learned?.[oldKey]) {
         learnedPatch[oldKey] = null;
       }
-      await this._updateMeta({ learned: learnedPatch });
+      await this._updateCategoryMeta({ learned: learnedPatch });
     }
 
     const todoPatch = { item: item.uid };
@@ -3036,12 +3182,13 @@ class CartSmartCard extends BaseHTMLElement {
     if (!item) return;
     const k = normalizeKey(item.summary);
     if (k) {
-      await this._updateMeta({ learned: { [k]: null } });
+      await this._updateCategoryMeta({ learned: { [k]: null } });
     }
     const select = this.shadowRoot?.getElementById("modal-item-cat");
     if (select) {
-      const guessed = guessCategory(k);
+      const scope = this._getCategoryScope();
       const ordered = this._getOrderedCategories();
+      const guessed = scope.useBuiltins ? guessCategory(k) : FALLBACK_CATEGORY;
       select.value = ordered.includes(guessed) ? guessed : FALLBACK_CATEGORY;
     }
     const resetBtn = this.shadowRoot?.getElementById("modal-reset-learned");
@@ -3114,11 +3261,11 @@ class CartSmartCard extends BaseHTMLElement {
     }
 
     if (id) {
-      await this._updateMeta({
+      await this._updateCategoryMeta({
         edit_category: { id, name, icon, color: this._selectedColor },
       });
     } else {
-      await this._updateMeta({
+      await this._updateCategoryMeta({
         add_category: {
           id: `c_${Date.now().toString(36)}`,
           name,
@@ -3157,8 +3304,10 @@ class CartSmartCard extends BaseHTMLElement {
     const root = this.shadowRoot;
     const nameInput = root?.getElementById("list-name-input");
     const iconInput = root?.getElementById("list-icon-input");
+    const catModeSelect = root?.getElementById("list-cat-mode-select");
     const name = nameInput?.value.trim() || "";
     const icon = iconInput?.value.trim() || DEFAULT_LIST_ICON;
+    const categoryMode = catModeSelect?.value || "global";
     const editingEntity = this._editingListEntity;
 
     if (!name) {
@@ -3196,12 +3345,26 @@ class CartSmartCard extends BaseHTMLElement {
           type: "cartsmart/create_list",
           name,
           icon,
+          category_mode: categoryMode,
         });
         const created = res?.list;
         this._editingListEntity = null;
         if (created?.entity_id) {
           this._switchList(created.entity_id, { closeManager: true });
-          this._showToast(`Liste „${created.name}“ angelegt`);
+          if (categoryMode === "custom_blank") {
+            this._showToast(
+              `Liste „${created.name}“ angelegt`,
+              "Kategorien",
+              () => {
+                this._routeMode = true;
+                this._listsMode = false;
+                this._toast = null;
+                this._render();
+              }
+            );
+          } else {
+            this._showToast(`Liste „${created.name}“ angelegt`);
+          }
           return;
         }
       }
@@ -3304,9 +3467,16 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _buildCurrentAndroidBackup(exportedAt = Date.now()) {
+    const scope = this._getCategoryScope();
     return buildAndroidBackup({
       items: this._items,
-      meta: this._meta,
+      meta: {
+        ...this._meta,
+        learned: scope.learned,
+        order: scope.order,
+        custom: scope.custom,
+        edits: scope.edits,
+      },
       includeHistory: this._exportIncludeHistory,
       includeMetadata: this._exportIncludeMetadata,
       exportedAt,
@@ -3446,7 +3616,7 @@ class CartSmartCard extends BaseHTMLElement {
       return;
     }
 
-    const { action, id, uid, summary, color, icon, filter, entity } = actionEl.dataset;
+    const { action, id, uid, summary, color, icon, filter, entity, mode } = actionEl.dataset;
 
     switch (action) {
       case "set-filter":
@@ -3475,6 +3645,7 @@ class CartSmartCard extends BaseHTMLElement {
           this._routeMode = false;
           this._editingCategoryId = null;
           this._pendingDeleteCategory = null;
+          this._pendingResetListCats = false;
         }
         this._editingListEntity = null;
         this._pendingDeleteList = null;
@@ -3553,7 +3724,57 @@ class CartSmartCard extends BaseHTMLElement {
         }
         this._editingCategoryId = null;
         this._pendingDeleteCategory = null;
+        this._pendingResetListCats = false;
         this._render();
+        break;
+
+      case "set-cat-scope": {
+        const scope = this._getCategoryScope();
+        if (mode === "custom" && !scope.isCustom) {
+          await this._setListCategoriesMode({
+            mode: "custom",
+            useBuiltins: true,
+            copyFromGlobal: true,
+          });
+        } else if (mode === "global" && scope.isCustom) {
+          const hasData =
+            scope.custom.length > 0 ||
+            Object.keys(scope.edits).length > 0 ||
+            Object.keys(scope.learned).length > 0 ||
+            scope.order.length > 0;
+          if (hasData) {
+            this._pendingResetListCats = true;
+            this._renderContent();
+          } else {
+            await this._setListCategoriesMode({ mode: "global" });
+          }
+        }
+        break;
+      }
+
+      case "enable-custom-cats-blank":
+        await this._setListCategoriesMode({
+          mode: "custom",
+          useBuiltins: false,
+          copyFromGlobal: false,
+        });
+        break;
+
+      case "enable-custom-cats-copy":
+        await this._setListCategoriesMode({
+          mode: "custom",
+          useBuiltins: true,
+          copyFromGlobal: true,
+        });
+        break;
+
+      case "cancel-reset-list-cats":
+        this._pendingResetListCats = false;
+        this._renderContent();
+        break;
+
+      case "confirm-reset-list-cats":
+        await this._setListCategoriesMode({ mode: "global" });
         break;
 
       case "add-item":
@@ -3644,7 +3865,7 @@ class CartSmartCard extends BaseHTMLElement {
         const iconInput = this.shadowRoot.getElementById("cat-icon-input");
         if (iconInput) iconInput.value = icon;
         this.shadowRoot
-          .querySelectorAll(".icon-choice")
+          .querySelectorAll(".icon-choice[data-action='pick-icon']")
           .forEach((b) => b.classList.toggle("active", b.dataset.icon === icon));
         break;
       }
@@ -3667,7 +3888,7 @@ class CartSmartCard extends BaseHTMLElement {
 
       case "reset-cat":
         if (this._editingCategoryId) {
-          await this._updateMeta({ reset_category: this._editingCategoryId });
+          await this._updateCategoryMeta({ reset_category: this._editingCategoryId });
           this._editingCategoryId = null;
           this._render();
         }
@@ -3695,12 +3916,12 @@ class CartSmartCard extends BaseHTMLElement {
           if (this._collapsed.delete(catToRemove)) {
             this._saveCollapsedState();
           }
-          await this._updateMeta({ remove_category: catToRemove });
+          await this._updateCategoryMeta({ remove_category: catToRemove });
         }
         break;
 
       case "restore-cat":
-        await this._updateMeta({ restore_category: id });
+        await this._updateCategoryMeta({ restore_category: id });
         break;
 
       case "move-cat-up": {
@@ -3708,7 +3929,7 @@ class CartSmartCard extends BaseHTMLElement {
         const idx = order.indexOf(id);
         if (idx > 0) {
           [order[idx - 1], order[idx]] = [order[idx], order[idx - 1]];
-          await this._updateMeta({ order });
+          await this._updateCategoryMeta({ order });
         }
         break;
       }
@@ -3718,7 +3939,7 @@ class CartSmartCard extends BaseHTMLElement {
         const idx = order.indexOf(id);
         if (idx >= 0 && idx < order.length - 1) {
           [order[idx], order[idx + 1]] = [order[idx + 1], order[idx]];
-          await this._updateMeta({ order });
+          await this._updateCategoryMeta({ order });
         }
         break;
       }
@@ -3846,7 +4067,7 @@ class CartSmartCard extends BaseHTMLElement {
             const nextOrder = [...container.querySelectorAll(".route-row")].map(
               (el) => el.dataset.catId
             );
-            await this._updateMeta({ order: nextOrder });
+            await this._updateCategoryMeta({ order: nextOrder });
           } else {
             const msg = {
               type: "todo/item/move",
@@ -4082,6 +4303,15 @@ class CartSmartCard extends BaseHTMLElement {
           }
         });
       }
+      const builtinsToggle = this.shadowRoot.getElementById("toggle-use-builtins");
+      if (builtinsToggle) {
+        builtinsToggle.addEventListener("change", (ev) => {
+          this._setListCategoriesMode({
+            mode: "custom",
+            useBuiltins: ev.target.checked,
+          });
+        });
+      }
       return;
     }
 
@@ -4187,6 +4417,8 @@ class CartSmartCard extends BaseHTMLElement {
   }
 
   _renderRouteManagerHtml() {
+    const scope = this._getCategoryScope();
+    const listTitle = this._getDisplayTitle();
     const order = this._getOrderedCategories();
     const editingId = this._editingCategoryId;
     const editingInfo = editingId ? this._getCategoryInfo(editingId) : null;
@@ -4195,6 +4427,47 @@ class CartSmartCard extends BaseHTMLElement {
     const canReset = Boolean(
       editingId && this._isBuiltinCategory(editingId) && this._hasBuiltinEdits(editingId)
     );
+
+    const resetScopeConfirmHtml = this._pendingResetListCats
+      ? `
+        <div class="confirm-bar">
+          <div class="confirm-bar-stack">
+            <span>Eigene Kategorien für <strong>${escapeHtml(listTitle)}</strong> verwerfen und wieder die gemeinsamen Standard-Kategorien nutzen?</span>
+            <div class="confirm-actions">
+              <button type="button" class="danger-btn" data-action="confirm-reset-list-cats">Verwerfen</button>
+              <button type="button" class="small-btn" data-action="cancel-reset-list-cats">Abbrechen</button>
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
+    const scopePanelHtml = `
+      <div class="manager-panel" id="cat-scope-panel">
+        <h4>Kategorien für „${escapeHtml(listTitle)}“</h4>
+        <div class="scope-toggle" role="group" aria-label="Kategorie-Modus für diese Liste">
+          <button type="button" class="scope-btn ${!scope.isCustom ? "active" : ""}" data-action="set-cat-scope" data-mode="global" aria-pressed="${!scope.isCustom ? "true" : "false"}">Standard (geteilt)</button>
+          <button type="button" class="scope-btn ${scope.isCustom ? "active" : ""}" data-action="set-cat-scope" data-mode="custom" aria-pressed="${scope.isCustom ? "true" : "false"}">Eigene Kategorien</button>
+        </div>
+        ${
+          scope.isCustom
+            ? `
+              <div class="manager-hint" style="margin-top:0">Änderungen hier gelten ausschließlich für <strong>${escapeHtml(listTitle)}</strong>.</div>
+              <label class="scope-checkbox">
+                <input id="toggle-use-builtins" type="checkbox" ${scope.useBuiltins ? "checked" : ""}>
+                <span>17 Supermarkt-Standardkategorien einbeziehen</span>
+              </label>
+            `
+            : `
+              <div class="manager-hint" style="margin-top:0">Nutzt die gemeinsamen Standard-Kategorien. Für eine eigene Struktur (z. B. Baumarkt, Drogerie, Urlaub):</div>
+              <div class="scope-actions">
+                <button type="button" class="small-btn" data-action="enable-custom-cats-blank">Leer starten (nur eigene)</button>
+                <button type="button" class="small-btn" data-action="enable-custom-cats-copy">Vorlage kopieren</button>
+              </div>
+            `
+        }
+      </div>
+    `;
 
     const confirmHtml = this._pendingDeleteCategory
       ? `
@@ -4208,9 +4481,15 @@ class CartSmartCard extends BaseHTMLElement {
       `
       : "";
 
+    const formTitle = editingId
+      ? "Kategorie bearbeiten"
+      : scope.isCustom
+        ? `Neue Kategorie für „${listTitle}“`
+        : "Neue Kategorie (Standard)";
+
     const formHtml = `
       <div class="manager-panel" id="cat-manager-form">
-        <h4>${editingId ? "Kategorie bearbeiten" : "Neue Kategorie"}</h4>
+        <h4>${escapeHtml(formTitle)}</h4>
         <div class="form-row">
           <input id="cat-icon-input" class="field-input icon-input" value="${escapeHtml(editingInfo ? editingInfo.icon : "")}" placeholder="🏷️" maxlength="8" aria-label="Icon">
           <input id="cat-name-input" class="field-input" value="${escapeHtml(editingInfo ? editingInfo.name : "")}" placeholder="Kategoriename" maxlength="40" aria-label="Name">
@@ -4268,12 +4547,20 @@ class CartSmartCard extends BaseHTMLElement {
       `
       : "";
 
+    const emptyCustomHint =
+      scope.isCustom && !scope.useBuiltins && scope.custom.length === 0
+        ? `<div class="manager-hint" style="margin:2px 2px 10px">Noch keine eigenen Kategorien angelegt — erstelle oben z. B. Werkzeug, Farben oder Holz.</div>`
+        : "";
+
     return `
+      ${scopePanelHtml}
+      ${resetScopeConfirmHtml}
       ${formHtml}
       ${confirmHtml}
       <div class="section-header">
         <h4 class="section-title">Ladenweg (gedrückt halten &amp; ziehen oder Pfeile)</h4>
       </div>
+      ${emptyCustomHint}
       <div class="route-list">${routeRowsHtml}</div>
       ${hiddenHtml}
     `;
@@ -4317,6 +4604,18 @@ class CartSmartCard extends BaseHTMLElement {
       `
       : "";
 
+    const categoryModeSelectHtml = editingEntry
+      ? ""
+      : `
+        <div class="form-row list-cat-mode-row">
+          <select id="list-cat-mode-select" class="field-select" aria-label="Kategorien für neue Liste" ${busyAttr}>
+            <option value="global">Kategorien: Standard (geteilt)</option>
+            <option value="custom_blank">Kategorien: Eigene (leer starten)</option>
+            <option value="custom_copy">Kategorien: Eigene (Supermarkt-Vorlage kopieren)</option>
+          </select>
+        </div>
+      `;
+
     const formHtml = `
       <div class="manager-panel" id="list-manager-form">
         <h4>${editingEntry ? "Liste bearbeiten" : "Neue Liste anlegen"}</h4>
@@ -4331,6 +4630,7 @@ class CartSmartCard extends BaseHTMLElement {
           <button type="button" class="primary-small-btn" data-action="save-list" title="${editingEntry ? "Speichern" : "Liste anlegen"}" ${busyAttr}>${editingEntry ? SVG.check : SVG.plus}</button>
           ${editingEntry ? `<button type="button" class="small-btn" data-action="cancel-list" title="Abbrechen" ${busyAttr}>${SVG.close}</button>` : ""}
         </div>
+        ${categoryModeSelectHtml}
         <div class="field-error" id="list-form-error" ${this._listFormError ? "" : "hidden"}>${escapeHtml(this._listFormError || "")}</div>
         <div class="icon-grid">
           ${LIST_ICON_CHOICES.map(
@@ -4345,6 +4645,7 @@ class CartSmartCard extends BaseHTMLElement {
     const rowsHtml = lists
       .map((entry, index) => {
         const isActive = entry.entity_id === activeEntity;
+        const hasOwnCats = this._hasCustomCategories(entry.entity_id);
         const count = this._getListOpenCount(entry.entity_id);
         const countText =
           count === null ? "" : count === 1 ? " · 1 offen" : ` · ${count} offen`;
@@ -4356,6 +4657,7 @@ class CartSmartCard extends BaseHTMLElement {
                 <span class="list-row-title">
                   <span class="list-row-title-name">${escapeHtml(entry.name)}</span>
                   ${isActive ? `<span class="list-badge">Aktiv</span>` : ""}
+                  ${hasOwnCats ? `<span class="list-badge custom-cat">Eigene Kat.</span>` : ""}
                 </span>
                 <span class="list-row-sub">${escapeHtml(entry.entity_id)}${countText}</span>
               </span>
@@ -4522,7 +4824,7 @@ class CartSmartCard extends BaseHTMLElement {
 
     const currentCat = this._getItemCategory(item.summary);
     const itemKey = normalizeKey(item.summary);
-    const isLearned = Boolean(this._meta.learned?.[itemKey]);
+    const isLearned = Boolean(this._getCategoryScope().learned?.[itemKey]);
     const ordered = this._getOrderedCategories();
 
     area.innerHTML = `

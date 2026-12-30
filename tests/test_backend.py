@@ -84,6 +84,7 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
                 "custom": [],
                 "edits": {},
                 "lists": [],
+                "list_categories": {},
             },
         )
 
@@ -103,6 +104,7 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["learned"], {"milch": "Getränke"})
         self.assertEqual(data["order"], ["Getränke", "Obst/Gemüse"])
         self.assertEqual(data["lists"], [])
+        self.assertEqual(data["list_categories"], {})
 
     async def test_cart_update_and_clear(self):
         store = CartSmartStore(MemoryStorage())
@@ -283,6 +285,118 @@ class TestCartSmartStore(unittest.IsolatedAsyncioTestCase):
 
         payload = store.as_payload(default_entity="todo.einkaufsliste")
         self.assertEqual(len(payload["lists"]), 2)
+
+    async def test_per_list_categories_isolation_and_export(self):
+        normalized = normalize_data(
+            {
+                "list_categories": {
+                    "TODO.Baumarkt": {
+                        "use_builtins": False,
+                        "custom": [
+                            {"id": "c_werkzeug", "name": "Werkzeug", "icon": "🔧", "color": "#5C89D6"}
+                        ],
+                        "order": ["c_werkzeug", "c_werkzeug", "Sonstiges"],
+                        "learned": {"  Schrauben ": "c_werkzeug"},
+                    },
+                    "sensor.ignored": {"use_builtins": False},
+                }
+            }
+        )
+        self.assertIn("todo.baumarkt", normalized["list_categories"])
+        self.assertNotIn("sensor.ignored", normalized["list_categories"])
+        self.assertFalse(normalized["list_categories"]["todo.baumarkt"]["use_builtins"])
+        self.assertEqual(
+            normalized["list_categories"]["todo.baumarkt"]["custom"][0]["color"],
+            "#5c89d6",
+        )
+        self.assertEqual(
+            normalized["list_categories"]["todo.baumarkt"]["learned"],
+            {"schrauben": "c_werkzeug"},
+        )
+
+        store = CartSmartStore(MemoryStorage())
+        await store.async_load()
+        store.add_list(entity_id="todo.einkaufsliste", name="Supermarkt", managed=True)
+        store.add_list(entity_id="todo.baumarkt", name="Baumarkt", icon="🔧", managed=True)
+        store.add_list(entity_id="todo.rewe", name="REWE", managed=True)
+
+        # Global category setup
+        store.add_category(cat_id="c_bio", name="Bioladen", icon="🌱", color="#2d8659")
+        store.update_learned({"hafermilch": "c_bio"})
+        store.set_order(["c_bio", "Obst/Gemüse", "Sonstiges"])
+
+        # Enable blank custom categories for Baumarkt (no grocery builtins)
+        self.assertTrue(
+            store.set_list_categories_mode(
+                "todo.baumarkt", mode="custom", use_builtins=False, copy_from_global=False
+            )
+        )
+        self.assertTrue(store.has_custom_categories("todo.baumarkt"))
+        self.assertFalse(store.has_custom_categories("todo.einkaufsliste"))
+
+        # Add/edit/learn/reorder strictly inside Baumarkt without touching global
+        self.assertTrue(
+            store.add_category(
+                cat_id="c_holz",
+                name="Holz",
+                icon="🪵",
+                color="#a5745a",
+                entity_id="todo.baumarkt",
+            )
+        )
+        self.assertTrue(
+            store.update_learned({"latten": "c_holz"}, entity_id="todo.baumarkt")
+        )
+        self.assertTrue(
+            store.set_order(["c_holz", "Sonstiges"], entity_id="todo.baumarkt")
+        )
+        self.assertEqual([c["id"] for c in store.data["custom"]], ["c_bio"])
+        self.assertNotIn("latten", store.data["learned"])
+        self.assertEqual(
+            store.as_export_meta("todo.baumarkt")["custom"][0]["name"], "Holz"
+        )
+        self.assertEqual(
+            store.as_export_meta("todo.einkaufsliste")["custom"][0]["name"], "Bioladen"
+        )
+
+        # Clone global categories into REWE and edit independently
+        self.assertTrue(
+            store.set_list_categories_mode(
+                "todo.rewe", mode="custom", use_builtins=True, copy_from_global=True
+            )
+        )
+        self.assertEqual(
+            store.data["list_categories"]["todo.rewe"]["custom"][0]["id"], "c_bio"
+        )
+        self.assertTrue(
+            store.remove_category("Getränke", entity_id="todo.rewe")
+        )
+        self.assertNotIn("Getränke", store.data["edits"])
+        self.assertTrue(
+            store.data["list_categories"]["todo.rewe"]["edits"]["Getränke"]["hidden"]
+        )
+
+        # Toggle use_builtins on Baumarkt
+        self.assertTrue(
+            store.set_list_categories_mode(
+                "todo.baumarkt", mode="custom", use_builtins=True
+            )
+        )
+        self.assertTrue(store.data["list_categories"]["todo.baumarkt"]["use_builtins"])
+        self.assertFalse(
+            store.set_list_categories_mode(
+                "todo.baumarkt", mode="custom", use_builtins=True
+            )
+        )
+
+        # Removing a list cleans up its per-list category config
+        self.assertIsNotNone(store.remove_list("todo.baumarkt"))
+        self.assertFalse(store.has_custom_categories("todo.baumarkt"))
+
+        # Switching REWE back to global removes its override
+        self.assertTrue(store.set_list_categories_mode("todo.rewe", mode="global"))
+        self.assertFalse(store.has_custom_categories("todo.rewe"))
+        self.assertFalse(store.set_list_categories_mode("todo.rewe", mode="global"))
 
 
 class TestAndroidBackupExport(unittest.TestCase):

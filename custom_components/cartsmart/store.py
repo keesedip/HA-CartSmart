@@ -19,14 +19,24 @@ class StorageBackend(Protocol):
     def async_delay_save(self, data_func: Any, delay: float) -> None: ...
 
 
-def _empty_data() -> dict[str, Any]:
-    return {
-        "cart": {},
+def _empty_category_bundle(*, include_use_builtins: bool = False) -> dict[str, Any]:
+    bundle: dict[str, Any] = {
         "learned": {},
         "order": [],
         "custom": [],
         "edits": {},
+    }
+    if include_use_builtins:
+        bundle["use_builtins"] = True
+    return bundle
+
+
+def _empty_data() -> dict[str, Any]:
+    return {
+        "cart": {},
+        **_empty_category_bundle(),
         "lists": [],
+        "list_categories": {},
     }
 
 
@@ -52,16 +62,14 @@ def _fallback_list_name(entity_id: str) -> str:
     return (slug.title() if slug else "Liste")[:40]
 
 
-def normalize_data(raw: Any) -> dict[str, Any]:
-    """Sanitize and normalize loaded storage data while preserving v1 compatibility."""
+def _normalize_category_bundle(
+    raw: Any,
+    *,
+    include_use_builtins: bool = False,
+) -> dict[str, Any]:
+    """Sanitize a category bundle (learned, order, custom, edits, optional use_builtins)."""
     if not isinstance(raw, dict):
-        return _empty_data()
-
-    cart: dict[str, bool] = {}
-    if isinstance(raw.get("cart"), dict):
-        for uid, active in raw["cart"].items():
-            if isinstance(uid, str) and uid and active:
-                cart[uid] = True
+        return _empty_category_bundle(include_use_builtins=include_use_builtins)
 
     learned: dict[str, str] = {}
     if isinstance(raw.get("learned"), dict):
@@ -116,6 +124,30 @@ def normalize_data(raw: Any) -> dict[str, Any]:
             if clean_patch:
                 edits[cat_id] = clean_patch
 
+    bundle: dict[str, Any] = {
+        "learned": learned,
+        "order": order,
+        "custom": custom,
+        "edits": edits,
+    }
+    if include_use_builtins:
+        bundle["use_builtins"] = bool(raw.get("use_builtins", True))
+    return bundle
+
+
+def normalize_data(raw: Any) -> dict[str, Any]:
+    """Sanitize and normalize loaded storage data while preserving v1 compatibility."""
+    if not isinstance(raw, dict):
+        return _empty_data()
+
+    cart: dict[str, bool] = {}
+    if isinstance(raw.get("cart"), dict):
+        for uid, active in raw["cart"].items():
+            if isinstance(uid, str) and uid and active:
+                cart[uid] = True
+
+    global_bundle = _normalize_category_bundle(raw, include_use_builtins=False)
+
     lists: list[dict[str, Any]] = []
     seen_lists: set[str] = set()
     if isinstance(raw.get("lists"), list):
@@ -147,13 +179,21 @@ def normalize_data(raw: Any) -> dict[str, Any]:
             )
             seen_lists.add(entity_id)
 
+    list_categories: dict[str, dict[str, Any]] = {}
+    if isinstance(raw.get("list_categories"), dict):
+        for raw_entity, raw_bundle in raw["list_categories"].items():
+            entity_id = _normalize_todo_entity_id(raw_entity)
+            if not entity_id or not isinstance(raw_bundle, dict):
+                continue
+            list_categories[entity_id] = _normalize_category_bundle(
+                raw_bundle, include_use_builtins=True
+            )
+
     return {
         "cart": cart,
-        "learned": learned,
-        "order": order,
-        "custom": custom,
-        "edits": edits,
+        **global_bundle,
         "lists": lists,
+        "list_categories": list_categories,
     }
 
 
@@ -171,6 +211,13 @@ class CartSmartStore:
 
     @property
     def data(self) -> dict[str, Any]:
+        return self._data
+
+    def _category_target(self, entity_id: str | None = None) -> dict[str, Any]:
+        """Return per-list category scope if configured for entity_id, else global data."""
+        cleaned = _normalize_todo_entity_id(entity_id) if entity_id else None
+        if cleaned and cleaned in self._data["list_categories"]:
+            return self._data["list_categories"][cleaned]
         return self._data
 
     async def async_load(self) -> dict[str, Any]:
@@ -206,6 +253,67 @@ class CartSmartStore:
             payload["export_url"] = export_url
         return payload
 
+    def as_export_meta(self, entity_id: str | None = None) -> dict[str, Any]:
+        """Build effective metadata dict (resolving per-list categories) for backup export."""
+        target = self._category_target(entity_id)
+        return {
+            "cart": copy.deepcopy(self._data["cart"]),
+            "learned": copy.deepcopy(target["learned"]),
+            "order": copy.deepcopy(target["order"]),
+            "custom": copy.deepcopy(target["custom"]),
+            "edits": copy.deepcopy(target["edits"]),
+        }
+
+    def has_custom_categories(self, entity_id: str) -> bool:
+        """Return True if entity_id has its own per-list category configuration."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        return bool(cleaned and cleaned in self._data["list_categories"])
+
+    def set_list_categories_mode(
+        self,
+        entity_id: str,
+        *,
+        mode: str,
+        use_builtins: bool | None = None,
+        copy_from_global: bool = False,
+    ) -> bool:
+        """Switch a list between shared global categories ('global') and its own ('custom')."""
+        cleaned = _normalize_todo_entity_id(entity_id)
+        if not cleaned:
+            return False
+
+        list_cats = self._data["list_categories"]
+        if mode == "global":
+            if cleaned in list_cats:
+                list_cats.pop(cleaned, None)
+                return True
+            return False
+
+        if mode != "custom":
+            return False
+
+        existing = list_cats.get(cleaned)
+        if existing is None:
+            if copy_from_global:
+                bundle = {
+                    "learned": copy.deepcopy(self._data["learned"]),
+                    "order": copy.deepcopy(self._data["order"]),
+                    "custom": copy.deepcopy(self._data["custom"]),
+                    "edits": copy.deepcopy(self._data["edits"]),
+                    "use_builtins": True if use_builtins is None else bool(use_builtins),
+                }
+            else:
+                bundle = _empty_category_bundle(include_use_builtins=True)
+                bundle["use_builtins"] = True if use_builtins is None else bool(use_builtins)
+            list_cats[cleaned] = bundle
+            return True
+
+        changed = False
+        if use_builtins is not None and existing.get("use_builtins", True) != bool(use_builtins):
+            existing["use_builtins"] = bool(use_builtins)
+            changed = True
+        return changed
+
     def update_cart(self, updates: dict[str, bool]) -> bool:
         """Mark or unmark item UIDs as in the cart."""
         changed = False
@@ -236,10 +344,15 @@ class CartSmartStore:
                 removed.append(uid)
         return removed
 
-    def update_learned(self, updates: dict[str, str | None]) -> bool:
+    def update_learned(
+        self,
+        updates: dict[str, str | None],
+        *,
+        entity_id: str | None = None,
+    ) -> bool:
         """Set or remove (via None/empty string) learned item->category overrides."""
         changed = False
-        learned = self._data["learned"]
+        learned = self._category_target(entity_id)["learned"]
         for raw_key, cat_id in updates.items():
             key = raw_key.strip().lower()
             if not key:
@@ -255,8 +368,14 @@ class CartSmartStore:
                     changed = True
         return changed
 
-    def set_order(self, order: list[str]) -> bool:
+    def set_order(
+        self,
+        order: list[str],
+        *,
+        entity_id: str | None = None,
+    ) -> bool:
         """Set deduplicated category order."""
+        target = self._category_target(entity_id)
         deduped: list[str] = []
         seen: set[str] = set()
         for cat_id in order:
@@ -264,8 +383,8 @@ class CartSmartStore:
             if cleaned and cleaned not in seen:
                 deduped.append(cleaned)
                 seen.add(cleaned)
-        if deduped != self._data["order"]:
-            self._data["order"] = deduped
+        if deduped != target["order"]:
+            target["order"] = deduped
             return True
         return False
 
@@ -276,6 +395,7 @@ class CartSmartStore:
         icon: str,
         cat_id: str | None = None,
         color: str | None = None,
+        entity_id: str | None = None,
     ) -> bool:
         """Add a new custom category."""
         clean_name = name.strip()[:40]
@@ -284,7 +404,7 @@ class CartSmartStore:
         clean_id = (cat_id or clean_name).strip()[:40]
         if not clean_id or clean_id == FALLBACK_CATEGORY:
             return False
-        custom = self._data["custom"]
+        custom = self._category_target(entity_id)["custom"]
         if any(c.get("id", c["name"]) == clean_id for c in custom):
             return False
         clean_icon = icon.strip()[:8] or "🏷️"
@@ -302,6 +422,7 @@ class CartSmartStore:
         name: str,
         icon: str,
         color: str | None = None,
+        entity_id: str | None = None,
     ) -> bool:
         """Edit an existing custom or built-in category."""
         clean_id = cat_id.strip()[:40]
@@ -311,7 +432,8 @@ class CartSmartStore:
         clean_icon = icon.strip()[:8] or "🏷️"
         clean_color = _normalize_color(color)
 
-        custom = self._data["custom"]
+        target = self._category_target(entity_id)
+        custom = target["custom"]
         own = next((c for c in custom if c.get("id", c["name"]) == clean_id), None)
         if own is not None:
             own["id"] = clean_id
@@ -321,16 +443,16 @@ class CartSmartStore:
                 own["color"] = clean_color
             return True
 
-        patch = self._data["edits"].setdefault(clean_id, {})
+        patch = target["edits"].setdefault(clean_id, {})
         patch["name"] = clean_name
         patch["icon"] = clean_icon
         if clean_color:
             patch["color"] = clean_color
         return True
 
-    def reset_category(self, cat_id: str) -> bool:
+    def reset_category(self, cat_id: str, *, entity_id: str | None = None) -> bool:
         """Reset customizations (name/icon/color) of a built-in category back to defaults."""
-        edits = self._data["edits"]
+        edits = self._category_target(entity_id)["edits"]
         if cat_id not in edits:
             return False
         was_hidden = edits[cat_id].get("hidden") is True
@@ -340,31 +462,33 @@ class CartSmartStore:
             edits.pop(cat_id, None)
         return True
 
-    def remove_category(self, cat_id: str) -> bool:
+    def remove_category(self, cat_id: str, *, entity_id: str | None = None) -> bool:
         """Delete a custom category or hide a built-in category (except Sonstiges)."""
         if not cat_id or cat_id == FALLBACK_CATEGORY:
             return False
-        custom = self._data["custom"]
+        target = self._category_target(entity_id)
+        custom = target["custom"]
         remaining = [c for c in custom if c.get("id", c["name"]) != cat_id]
         if len(remaining) < len(custom):
-            self._data["custom"] = remaining
+            target["custom"] = remaining
         else:
-            self._data["edits"].setdefault(cat_id, {})["hidden"] = True
+            target["edits"].setdefault(cat_id, {})["hidden"] = True
 
-        self._data["order"] = [c for c in self._data["order"] if c != cat_id]
-        self._data["learned"] = {
-            k: v for k, v in self._data["learned"].items() if v != cat_id
+        target["order"] = [c for c in target["order"] if c != cat_id]
+        target["learned"] = {
+            k: v for k, v in target["learned"].items() if v != cat_id
         }
         return True
 
-    def restore_category(self, cat_id: str) -> bool:
+    def restore_category(self, cat_id: str, *, entity_id: str | None = None) -> bool:
         """Restore a previously hidden built-in category."""
-        patch = self._data["edits"].get(cat_id)
+        edits = self._category_target(entity_id)["edits"]
+        patch = edits.get(cat_id)
         if not patch or not patch.get("hidden"):
             return False
         patch.pop("hidden", None)
         if not patch:
-            self._data["edits"].pop(cat_id, None)
+            edits.pop(cat_id, None)
         return True
 
     def get_list(self, entity_id: str) -> dict[str, Any] | None:
@@ -468,13 +592,14 @@ class CartSmartStore:
         return copy.deepcopy(target)
 
     def remove_list(self, entity_id: str) -> dict[str, Any] | None:
-        """Remove a registered list and return the removed entry, or None if missing."""
+        """Remove a registered list (and its per-list category config) and return it."""
         cleaned = _normalize_todo_entity_id(entity_id)
         if not cleaned:
             return None
         lists = self._data["lists"]
         for idx, entry in enumerate(lists):
             if entry["entity_id"] == cleaned:
+                self._data["list_categories"].pop(cleaned, None)
                 return copy.deepcopy(lists.pop(idx))
         return None
 

@@ -530,4 +530,120 @@ assert.ok(DRAG_CANCEL_PX >= 5);
   assert.equal(pinnedCard._resolveEntity(), "todo.einkaufsliste");
 }
 
+// 10. Test per-list categories (isolation, use_builtins, WS routing, scope switching, export)
+{
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  const wsCalls = [];
+  const pCard = new CartSmartCard();
+  pCard._render = () => {};
+  pCard._renderContent = () => {};
+  pCard._resubscribeTodo = () => {};
+  pCard._hass = {
+    callWS: async (msg) => {
+      wsCalls.push(msg);
+      return {};
+    },
+  };
+  pCard.setConfig({ entity: "todo.einkaufsliste" });
+  pCard._meta = {
+    default_entity: "todo.einkaufsliste",
+    cart: {},
+    learned: { milch: "Getränke" },
+    order: ["Getränke", "Obst/Gemüse"],
+    custom: [{ id: "c_bio", name: "Bioladen", icon: "🌱", color: "#2d8659" }],
+    edits: {},
+    lists: [
+      { entity_id: "todo.einkaufsliste", name: "Supermarkt", icon: "🛒", managed: true },
+      { entity_id: "todo.baumarkt", name: "Baumarkt", icon: "🔧", managed: true },
+    ],
+    list_categories: {
+      "todo.baumarkt": {
+        use_builtins: false,
+        custom: [
+          { id: "c_werkzeug", name: "Werkzeug", icon: "🔧", color: "#5c89d6" },
+          { id: "c_holz", name: "Holz", icon: "🪵", color: "#a5745a" },
+        ],
+        order: ["c_holz", "c_werkzeug", "Sonstiges"],
+        edits: {},
+        learned: { schrauben: "c_werkzeug" },
+      },
+    },
+  };
+
+  // List 1 uses global categories (includes grocery builtins + Bioladen)
+  assert.equal(pCard._hasCustomCategories(), false);
+  assert.equal(pCard._getCategoryScope().useBuiltins, true);
+  assert.ok(pCard._getOrderedCategories().includes("c_bio"));
+  assert.ok(pCard._getOrderedCategories().includes("Kühltheke"));
+  assert.equal(pCard._getItemCategory("2 l Milch"), "Getränke");
+
+  // Updating category on global list omits entity_id
+  await pCard._updateCategoryMeta({ order: ["Obst/Gemüse", "Getränke"] });
+  assert.deepEqual(wsCalls.at(-1), {
+    type: "cartsmart/update",
+    order: ["Obst/Gemüse", "Getränke"],
+  });
+
+  // Switch to Baumarkt (custom categories with use_builtins: false)
+  pCard._switchList("todo.baumarkt");
+  assert.equal(pCard._hasCustomCategories(), true);
+  assert.deepEqual(pCard._getOrderedCategories(), ["c_holz", "c_werkzeug", "Sonstiges"]);
+  assert.equal(pCard._getItemCategory("Schrauben"), "c_werkzeug");
+  // Grocery auto-guess does not leak into non-grocery list
+  assert.equal(pCard._getItemCategory("2 l Milch"), "Sonstiges");
+
+  // Updating category on Baumarkt passes entity_id for strict isolation
+  await pCard._updateCategoryMeta({ learned: { pinsel: "c_werkzeug" } });
+  assert.deepEqual(wsCalls.at(-1), {
+    type: "cartsmart/update",
+    entity_id: "todo.baumarkt",
+    learned: { pinsel: "c_werkzeug" },
+  });
+
+  // Export uses active list's per-list categories
+  pCard._items = [{ uid: "b1", summary: "Schrauben", status: "needs_action" }];
+  const baumarktExport = pCard._buildCurrentAndroidBackup(1000);
+  assert.deepEqual(
+    baumarktExport.customCategories.map((c) => c.id),
+    ["c_werkzeug", "c_holz"]
+  );
+  assert.deepEqual(baumarktExport.learned, { schrauben: "c_werkzeug" });
+
+  // Clicking "Standard (geteilt)" when custom data exists triggers non-blocking inline confirm
+  await pCard._handleClick({
+    target: { closest: () => ({ dataset: { action: "set-cat-scope", mode: "global" } }) },
+  });
+  assert.equal(pCard._pendingResetListCats, true);
+
+  // Confirming reset sends list_categories_mode: { entity_id, mode: "global" }
+  await pCard._handleClick({
+    target: { closest: () => ({ dataset: { action: "confirm-reset-list-cats" } }) },
+  });
+  assert.equal(pCard._pendingResetListCats, false);
+  assert.deepEqual(wsCalls.at(-1), {
+    type: "cartsmart/update",
+    list_categories_mode: { entity_id: "todo.baumarkt", mode: "global" },
+  });
+
+  // Enabling blank custom categories on global list sends use_builtins: false
+  pCard._switchList("todo.einkaufsliste");
+  await pCard._handleClick({
+    target: { closest: () => ({ dataset: { action: "enable-custom-cats-blank" } }) },
+  });
+  assert.deepEqual(wsCalls.at(-1), {
+    type: "cartsmart/update",
+    list_categories_mode: {
+      entity_id: "todo.einkaufsliste",
+      mode: "custom",
+      use_builtins: false,
+    },
+  });
+}
+
 console.log("card.test.js: all checks ok");
