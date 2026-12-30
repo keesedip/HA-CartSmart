@@ -42,16 +42,17 @@
 
 ## Features
 - **Multiple lists backed by HA to-do lists** — create, rename, icon-customize, reorder, switch via tab bar, and delete multiple shopping lists directly in the card; each new list automatically creates a dedicated Home Assistant `local_todo` list in the background (existing `todo.*` lists can also be linked)
+- **Per-list custom categories** — every list can either share the global default categories or define its own independent set of categories, store route order, colors, icons, and learned assignments (start blank without grocery aisles for e.g. hardware/travel lists, or clone the grocery template)
 - **Frosted-glass Light & Dark design** — floating translucent cards, gradient progress bar, vertical category color bars, smart product emoji tiles, and trailing quantity pills — with automatic content-hash cache-busting on updates
 - **Local automatic categorization** — 17 built-in categories with icons, colors, and a comprehensive German grocery dictionary (100% local, no cloud or AI)
 - **Live category preview & autocomplete** — see the matched category while typing, override it with one tap before adding, or pick from previously bought suggestions
 - **Smart quantity badges & item notes** — leading and trailing quantities (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) render as clean badges; optional notes sync via the standard `todo` item `description`
-- **Self-learning assignments** — manual category choices are remembered automatically across devices and can be reset back to auto-detection anytime
+- **Self-learning assignments** — manual category choices are remembered automatically across devices (and isolated per list when per-list categories are enabled) and can be reset back to auto-detection anytime
 - **Status filter bar & persistent view state** — filter between **Alle**, **Offen**, and **Abgehakt**; the selected filter, collapsed aisles, and active list are remembered across page reloads (`localStorage`)
 - **Full category & store route manager** — reorder aisles and items via **press-and-hold drag** (`350 ms` on the `⋮⋮` handle to prevent accidental drags while scrolling) or `▲`/`▼`, create custom categories with 18 colors and an emoji picker, edit/hide/restore built-in categories, or reset them to defaults
 - **Shopping cart & checkout with Undo** — progress bar, collapsible aisles, touch-friendly rows, "Clear cart", and "Complete shopping trip" with a 6-second **Undo** toast
 - **Visual Lovelace Card Editor & Sections support** — configure every card option directly in the Home Assistant UI (`cartsmart-card-editor`) with native Sections grid layout (`getGridOptions`)
-- **Export for CartSmart Android** — export any list including notes, in-cart status, purchase history, store route, custom/edited categories, and learned mappings as an importable JSON file (v1) for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
+- **Export for CartSmart Android** — export any list including notes, in-cart status, purchase history, store route, custom/edited categories (resolving per-list categories automatically), and learned mappings as an importable JSON file (v1) for [CartSmart Android](https://github.com/keesedip/CartSmart-Android) via `cartsmart.export_android` or `/api/cartsmart/export`
 - **Home Assistant services, events & blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, `cartsmart_item_added` event (across all managed lists), and push notification blueprint with optional sender exclusion
 
 ---
@@ -84,7 +85,7 @@ Copy `custom_components/cartsmart` into your `/config/custom_components/` direct
 4. Reload your browser — the Lovelace card is registered automatically (no manual dashboard resource needed)
 
 ### Updating
-Download the new version in HACS and restart Home Assistant. Starting with v2.1.1, `card.js` is served with an automatic content-hash query string (`?v=<version>-<hash>`) so browsers and the Companion App pick up frontend updates immediately (reset the Companion App frontend cache only if needed). All existing data in `.storage/cartsmart` (cart state, learned items, store route, custom categories, edits, and lists) is preserved and automatically migrated from v1.x.
+Download the new version in HACS and restart Home Assistant. Starting with v2.1.1, `card.js` is served with an automatic content-hash query string (`?v=<version>-<hash>`) so browsers and the Companion App pick up frontend updates immediately (reset the Companion App frontend cache only if needed). All existing data in `.storage/cartsmart` (cart state, learned items, store route, custom categories, edits, lists, and per-list categories) is preserved and automatically migrated from v1.x.
 
 ---
 
@@ -126,8 +127,8 @@ If `entity` is omitted, the card automatically uses the default list configured 
 | **Sort items inside an aisle** | Press and hold (`350 ms`) the `⋮⋮` handle, then drag |
 | **Filter by status** | Switch between **Alle**, **Offen**, and **Abgehakt** in the filter bar — remembered per list across reloads |
 | **Collapse / expand an aisle** | Tap the category header — remembered per list across reloads |
-| **Create & manage multiple lists** | Tap the lists icon in the top-right header: create new lists with custom icons (automatically creates a dedicated HA `local_todo` list), link existing `todo.*` lists, rename (synced to HA), reorder via `▲`/`▼`, or delete (optionally deleting the local HA list too); with 2+ lists, a tab bar lets you switch with one tap |
-| **Reorder store route & edit categories** | Tap the route icon in the top-right header: press-and-hold drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
+| **Create & manage multiple lists** | Tap the lists icon in the top-right header: create new lists with custom icon, name & category mode (shared default, start blank, or copy template), link existing `todo.*` lists, rename (synced to HA), reorder via `▲`/`▼`, or delete (optionally deleting the local HA list too); with 2+ lists, a tab bar lets you switch with one tap |
+| **Reorder store route & per-list categories** | Tap the route icon in the top-right header: switch between **Standard (geteilt)** and **Eigene Kategorien** (including whether to include the 17 grocery defaults); press-and-hold drag categories or use `▲`/`▼`, create/edit categories with custom color & icon, delete/restore, or reset edited defaults |
 | **Re-add a previously bought item** | Tap any chip under **Schon mal gekauft** (tap **Alle** to expand beyond 10 items) |
 
 ### Duplicate & Quantity Handling
@@ -145,9 +146,9 @@ HA CartSmart ships with 17 built-in categories:
 🥦 `Obst/Gemüse` · 🥖 `Brot/Backwaren` · 🥓 `Aufschnitt` · 🥩 `Fleischtheke` · 🥛 `Kühltheke` · 🍝 `Nudeln & Soßen` · 🥫 `Konserven/Vorräte` · ❄️ `TK-Waren` · 🍦 `Eis` · 🥤 `Getränke` · 🍫 `Süßigkeiten` · 🧴 `Drogerie` · 🧽 `Haushalt` · 🐾 `Tierbedarf` · 🧸 `Spielwaren` · ✏️ `Schreibwaren` · 📦 `Sonstiges`
 
 ### Detection Priority
-1. **Manual override** — your learned assignment always wins (can be reset in the edit dialog).
-2. **Frozen food prefix** — `TK ` / `TK-` at the start or `tiefkühl` anywhere matches **TK-Waren**.
-3. **German word list** — whole word beats German compound/plural ending (e.g. `Orangensaft` → `Saft` → **Getränke**) beats substring; longer matches break ties.
+1. **Manual override** — your learned assignment always wins (can be reset in the edit dialog; stored per list when per-list categories are enabled).
+2. **Frozen food prefix** — `TK ` / `TK-` at the start or `tiefkühl` anywhere matches **TK-Waren** (when built-in categories are enabled for the list).
+3. **German word list** — whole word beats German compound/plural ending (e.g. `Orangensaft` → `Saft` → **Getränke**) beats substring; longer matches break ties (when built-in categories are enabled).
 4. **Fallback** — unmatched items go to **Sonstiges**.
 
 ---
@@ -236,7 +237,7 @@ actions:
 | File | Responsibility |
 |---|---|
 | `custom_components/cartsmart/const.py` | Shared domain, event, service, and storage constants |
-| `custom_components/cartsmart/store.py` | Validated, normalized metadata store (`.storage/cartsmart`) including multi-list registry |
+| `custom_components/cartsmart/store.py` | Validated, normalized metadata store (`.storage/cartsmart`) including multi-list registry and per-list categories |
 | `custom_components/cartsmart/todo_lists.py` | Home Assistant helpers for creating, checking, renaming, and deleting `local_todo` lists |
 | `custom_components/cartsmart/backup.py` | Converter producing CartSmart Android v1 JSON backups |
 | `custom_components/cartsmart/__init__.py` | Integration setup, static card serving with content-hash cache-busting, export HTTP endpoint (`/api/cartsmart/export`), multi-list watcher, WebSocket API, HA services |
@@ -247,19 +248,19 @@ actions:
 
 ### Storage, `localStorage` & WebSocket API
 - **Items** (`summary`, `description`, `status`, order) stay in each Home Assistant `todo` entity.
-- **Shared metadata** (`cart`, `learned`, `order`, `custom`, `edits`, `lists`) is stored in `.storage/cartsmart`.
+- **Shared metadata** (`cart`, `learned`, `order`, `custom`, `edits`, `lists`, `list_categories`) is stored in `.storage/cartsmart`.
 - **Per-device view state** (`localStorage`):
   - `cartsmart:active_list:<base>` — last selected list per card
   - `cartsmart:collapsed:<entity_id>` — collapsed categories per list
   - `cartsmart:filter:<entity_id>` — active status filter (`all` / `open` / `cart`) per list
 - **HTTP endpoint**: `GET /api/cartsmart/export` (authenticated / signed) downloads the requested list (`?entity_id=...`) as a CartSmart Android v1 JSON file.
 - **WebSocket commands**:
-  - `cartsmart/subscribe` — streams metadata snapshots including `lists`, `default_entity`, and `export_url`
-  - `cartsmart/update` — supports `cart`, `clear_cart`, `learned` (`null` to unlearn), `order`, `lists_order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
-  - `cartsmart/create_list` — creates a new Home Assistant `local_todo` list in the background and registers it in CartSmart
+  - `cartsmart/subscribe` — streams metadata snapshots including `lists`, `list_categories`, `default_entity`, and `export_url`
+  - `cartsmart/update` — supports `entity_id` (optional scope for per-list category mutations), `list_categories_mode` (`global` / `custom` with `use_builtins` & `copy_from_global`), `cart`, `clear_cart`, `learned` (`null` to unlearn), `order`, `lists_order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
+  - `cartsmart/create_list` — creates a new Home Assistant `local_todo` list in the background and registers it in CartSmart (optional `category_mode`: `global`, `custom_blank`, `custom_copy`)
   - `cartsmart/add_list` — links an existing Home Assistant `todo.*` list into CartSmart
   - `cartsmart/update_list` — updates a list's name (synced to HA) and icon
-  - `cartsmart/delete_list` — removes a list from CartSmart and optionally deletes its underlying `local_todo` list when `delete_ha_list: true`
+  - `cartsmart/delete_list` — removes a list (and its per-list category config) from CartSmart and optionally deletes its underlying `local_todo` list when `delete_ha_list: true`
   - `cartsmart/checkout` & `cartsmart/undo_checkout` — server-side batch completion and undo
 
 ### Adding Keywords & Running Tests

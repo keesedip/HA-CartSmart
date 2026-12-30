@@ -42,16 +42,17 @@
 
 ## Funktionen
 - **Mehrere Listen mit eigenen HA-To-do-Listen** — beliebig viele Listen (z. B. Supermarkt, Baumarkt, Drogerie) direkt in der Karte mit Icon anlegen, umbenennen, sortieren, per Tab-Leiste wechseln und entfernen; im Hintergrund legt CartSmart automatisch eigene Home-Assistant-`local_todo`-Listen an (vorhandene `todo.*`-Listen lassen sich ebenfalls verknüpfen)
+- **Eigene Kategorien pro Liste** — jede Liste kann entweder die gemeinsamen Standard-Kategorien nutzen oder komplett eigene Kategorien, Ladenwege, Farben, Icons und gelernte Artikel-Zuordnungen erhalten (wahlweise leer ohne Supermarkt-Kategorien für z. B. Baumarkt/Urlaub oder als Kopie der Supermarkt-Vorlage)
 - **Modernes Frosted-Glass-Design (Light & Dark Mode)** — schwebende Glaskarten, Fortschrittsbalken mit Verlauf, vertikale Kategorie-Farbbalken, passende Produkt-Emoji-Kacheln und nachgestellte Mengen-Pills — inkl. automatischem Cache-Busting bei Updates
 - **Automatische lokale Kategorisierung** — 17 Standardkategorien mit Icons, Farben und umfangreicher deutscher Wortliste (100 % lokal, ohne Cloud oder KI)
 - **Live-Kategorievorschau & Autovervollständigung** — erkannte Kategorie direkt beim Tippen sehen, bei Bedarf mit einem Tipp vorab ändern oder Vorschläge aus „Schon mal gekauft“ übernehmen
 - **Mengen-Badges & Artikelnotizen** — voran- und nachgestellte Mengen (`2 l Milch`, `500g Hackfleisch`, `Sahne 2x`, `1/2 Brot`) werden sauber als Badge dargestellt; optionale Notizen werden im Standardfeld `description` der To-do-Liste gespeichert
-- **Lernfähige Zuordnung** — manuelle Zuordnungen werden geräteübergreifend gemerkt und lassen sich jederzeit wieder auf die automatische Erkennung zurücksetzen
+- **Lernfähige Zuordnung** — manuelle Zuordnungen werden geräteübergreifend (und bei eigenen Listen-Kategorien getrennt pro Liste) gemerkt und lassen sich jederzeit wieder auf die automatische Erkennung zurücksetzen
 - **Filterleiste & gemerkter Ansichts-Zustand** — per Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** umschalten; sowohl der aktive Filter als auch ein-/ausgeklappte Kategorien und die zuletzt gewählte Liste bleiben beim Neuladen erhalten (`localStorage`)
 - **Komplette Ladenweg- & Kategorieverwaltung** — Kategorien und Artikel per **Gedrückt halten & Ziehen** (Hold-to-Drag am `⋮⋮`-Griff, verhindert versehentliches Verschieben beim Scrollen) oder `▲`/`▼` sortieren, eigene Kategorien mit 18 Farben & Emoji-Auswahl anlegen, Standardkategorien bearbeiten, ausblenden, wiederherstellen oder zurücksetzen
 - **Einkaufswagen & Abschluss mit Rückgängig** — Fortschrittsbalken, einklappbare Kategorien, daumenfreundliche Zeilen, „Leeren“-Taste und „Einkauf abschließen“ mit 6-Sekunden-**Rückgängig**-Toast
 - **Visueller Karten-Editor & Sections-Layout** — alle Kartenoptionen direkt in der Home-Assistant-Oberfläche konfigurierbar (`cartsmart-card-editor`) inkl. nativer Grid-Unterstützung (`getGridOptions`)
-- **Export für CartSmart Android** — jede Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien und gelernten Zuordnungen als importierbare JSON-Datei (v1) für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) per Aktion `cartsmart.export_android` oder Endpunkt `/api/cartsmart/export` erstellen
+- **Export für CartSmart Android** — jede Liste samt Notizen, Einkaufswagen-Status, Verlauf („Schon mal gekauft“), Ladenweg, Kategorien (inkl. eigener Listen-Kategorien) und gelernten Zuordnungen als importierbare JSON-Datei (v1) für [CartSmart Android](https://github.com/keesedip/CartSmart-Android) per Aktion `cartsmart.export_android` oder Endpunkt `/api/cartsmart/export` erstellen
 - **Home-Assistant-Dienste, Events & Blueprint** — `cartsmart.checkout`, `cartsmart.clear_cart`, `cartsmart.export_android`, Ereignis `cartsmart_item_added` (für alle verwalteten Listen) und Push-Blueprint mit optionalem Ausschluss des Absenders
 
 ---
@@ -84,7 +85,7 @@ Den Ordner `custom_components/cartsmart` nach `/config/custom_components/` kopie
 4. Browser neu laden — die Karte wird automatisch von der Integration registriert (keine manuelle Dashboard-Ressource nötig)
 
 ### Aktualisieren
-Neue Version über HACS laden und Home Assistant neu starten. Ab v2.1.1 wird `card.js` automatisch mit einem Content-Hash (`?v=<version>-<hash>`) ausgeliefert, sodass Browser und Companion App Updates direkt übernehmen (nur bei Bedarf Frontend-Cache zurücksetzen). Alle vorhandenen Daten in `.storage/cartsmart` (Wagen, gelernte Artikel, Ladenweg, eigene Kategorien, Bearbeitungen und Listen) bleiben erhalten bzw. werden von v1.x automatisch migriert.
+Neue Version über HACS laden und Home Assistant neu starten. Ab v2.1.1 wird `card.js` automatisch mit einem Content-Hash (`?v=<version>-<hash>`) ausgeliefert, sodass Browser und Companion App Updates direkt übernehmen (nur bei Bedarf Frontend-Cache zurücksetzen). Alle vorhandenen Daten in `.storage/cartsmart` (Wagen, gelernte Artikel, Ladenweg, eigene Kategorien, Bearbeitungen, Listen und Listen-Kategorien) bleiben erhalten bzw. werden von v1.x automatisch migriert.
 
 ---
 
@@ -126,8 +127,8 @@ Wird `entity` weggelassen, nutzt die Karte automatisch die in der HA-CartSmart-I
 | **Innerhalb einer Kategorie sortieren** | Am Griff `⋮⋮` kurz gedrückt halten (`350 ms`) und ziehen |
 | **Nach Status filtern** | Über die Filterleiste zwischen **Alle**, **Offen** und **Abgehakt** wechseln — die Auswahl bleibt pro Liste beim Neuladen gespeichert |
 | **Kategorie ein- / ausklappen** | Auf den Kategoriekopf tippen — der Zustand bleibt pro Liste beim Neuladen gespeichert |
-| **Mehrere Listen anlegen & verwalten** | Listen-Symbol oben rechts antippen: neue Listen mit Icon & Namen anlegen (erstellt automatisch eine eigene HA-`local_todo`-Liste), vorhandene `todo.*`-Listen verknüpfen, umbenennen (inkl. HA-Sync), per `▲`/`▼` sortieren oder entfernen (optional inkl. Löschen der lokalen HA-Liste); ab 2 Listen erscheint zusätzlich eine Tab-Leiste zum schnellen Wechseln |
-| **Ladenweg & Kategorien verwalten** | Routen-Symbol oben rechts antippen: Kategorien per Gedrückt-halten & Ziehen oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
+| **Mehrere Listen anlegen & verwalten** | Listen-Symbol oben rechts antippen: neue Listen mit Icon, Namen & Kategorie-Modus (Standard, leer starten oder Vorlage kopieren) anlegen, vorhandene `todo.*`-Listen verknüpfen, umbenennen (inkl. HA-Sync), per `▲`/`▼` sortieren oder entfernen (optional inkl. Löschen der lokalen HA-Liste); ab 2 Listen erscheint zusätzlich eine Tab-Leiste zum schnellen Wechseln |
+| **Ladenweg & Kategorien (pro Liste) verwalten** | Routen-Symbol oben rechts antippen: oben zwischen **Standard (geteilt)** und **Eigene Kategorien** (inkl. Option für Supermarkt-Standardkategorien) umschalten; Kategorien per Gedrückt-halten & Ziehen oder `▲`/`▼` ordnen, mit Farbe & Emoji anlegen/bearbeiten, löschen/wiederherstellen oder Standard wiederherstellen |
 | **Erledigten Artikel erneut hinzufügen** | Unter **Schon mal gekauft** antippen (bei mehr als 10 Artikeln über **Alle** erweiterbar) |
 
 ### Duplikate & Mengenangaben
@@ -145,9 +146,9 @@ HA CartSmart bringt 17 Standardkategorien mit:
 🥦 `Obst/Gemüse` · 🥖 `Brot/Backwaren` · 🥓 `Aufschnitt` · 🥩 `Fleischtheke` · 🥛 `Kühltheke` · 🍝 `Nudeln & Soßen` · 🥫 `Konserven/Vorräte` · ❄️ `TK-Waren` · 🍦 `Eis` · 🥤 `Getränke` · 🍫 `Süßigkeiten` · 🧴 `Drogerie` · 🧽 `Haushalt` · 🐾 `Tierbedarf` · 🧸 `Spielwaren` · ✏️ `Schreibwaren` · 📦 `Sonstiges`
 
 ### Erkennungsregeln
-1. **Eigene Zuordnung** — manuell gesetzte Kategorien haben immer Vorrang (im Bearbeitungs-Modal jederzeit zurücksetzbar).
-2. **Tiefkühl-Erkennung** — `TK ` / `TK-` am Anfang oder `tiefkühl` im Namen ergibt **TK-Waren**.
-3. **Deutsche Wortliste** — ganzes Wort schlägt Wortende/Zusammensetzung (z. B. `Orangensaft` → `Saft` → **Getränke**) schlägt Wortbestandteil; bei Gleichstand gewinnt der längere Treffer.
+1. **Eigene Zuordnung** — manuell gesetzte Kategorien haben immer Vorrang (im Bearbeitungs-Modal jederzeit zurücksetzbar; bei Listen mit eigenen Kategorien gelten sie pro Liste).
+2. **Tiefkühl-Erkennung** — `TK ` / `TK-` am Anfang oder `tiefkühl` im Namen ergibt **TK-Waren** (sofern die Standardkategorien für diese Liste aktiv sind).
+3. **Deutsche Wortliste** — ganzes Wort schlägt Wortende/Zusammensetzung (z. B. `Orangensaft` → `Saft` → **Getränke**) schlägt Wortbestandteil; bei Gleichstand gewinnt der längere Treffer (bei aktiven Standardkategorien).
 4. **Standard** — ohne Treffer landet der Artikel in **Sonstiges**.
 
 ---
@@ -236,7 +237,7 @@ actions:
 | Datei | Aufgabe |
 |---|---|
 | `custom_components/cartsmart/const.py` | Gemeinsame Konstanten (Domäne, Events, Dienste, Speicher) |
-| `custom_components/cartsmart/store.py` | Validierter, normalisierter Metadatenspeicher (`.storage/cartsmart`) inkl. Multi-Listen-Verwaltung |
+| `custom_components/cartsmart/store.py` | Validierter, normalisierter Metadatenspeicher (`.storage/cartsmart`) inkl. Multi-Listen- & Pro-Liste-Kategorieverwaltung |
 | `custom_components/cartsmart/todo_lists.py` | Home-Assistant-Helfer zum Anlegen, Prüfen, Umbenennen und Löschen von `local_todo`-Listen |
 | `custom_components/cartsmart/backup.py` | Export-Konverter für das CartSmart-Android-JSON-Format (v1) |
 | `custom_components/cartsmart/__init__.py` | Setup, statische Karte mit Content-Hash-Cache-Busting, Export-HTTP-Endpunkt (`/api/cartsmart/export`), Multi-Listen-Überwachung, WebSocket-API, Dienste |
@@ -247,19 +248,19 @@ actions:
 
 ### Speicher, `localStorage` & WebSocket-API
 - **Artikel** (`summary`, `description`, `status`, Reihenfolge) liegen direkt in der jeweiligen Home-Assistant-`todo`-Entität.
-- **Gemeinsame Metadaten** (`cart`, `learned`, `order`, `custom`, `edits`, `lists`) liegen in `.storage/cartsmart`.
+- **Gemeinsame Metadaten** (`cart`, `learned`, `order`, `custom`, `edits`, `lists`, `list_categories`) liegen in `.storage/cartsmart`.
 - **Gerätelokale Ansichtszustände** (`localStorage`):
   - `cartsmart:active_list:<basis>` — zuletzt ausgewählte Liste pro Karte
   - `cartsmart:collapsed:<entity_id>` — eingeklappte Kategorien je Liste
   - `cartsmart:filter:<entity_id>` — aktiver Statusfilter (`all` / `open` / `cart`) je Liste
 - **HTTP-Endpunkt**: `GET /api/cartsmart/export` (authentifiziert / signiert) liefert die gewählte Liste (`?entity_id=...`) als Download im CartSmart-Android-JSON-Format (v1).
 - **WebSocket-Befehle**:
-  - `cartsmart/subscribe` — liefert den aktuellen Metadaten-Stand inkl. `lists`, `default_entity` und `export_url`
-  - `cartsmart/update` — unterstützt `cart`, `clear_cart`, `learned` (`null` zum Verlernen), `order`, `lists_order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
-  - `cartsmart/create_list` — legt im Hintergrund eine neue HA-`local_todo`-Liste an und registriert sie in CartSmart
+  - `cartsmart/subscribe` — liefert den aktuellen Metadaten-Stand inkl. `lists`, `list_categories`, `default_entity` und `export_url`
+  - `cartsmart/update` — unterstützt `entity_id` (optional für listenbezogene Kategorie-Updates), `list_categories_mode` (`global` / `custom` inkl. `use_builtins` & `copy_from_global`), `cart`, `clear_cart`, `learned` (`null` zum Verlernen), `order`, `lists_order`, `add_category`, `edit_category`, `reset_category`, `remove_category`, `restore_category`
+  - `cartsmart/create_list` — legt im Hintergrund eine neue HA-`local_todo`-Liste an und registriert sie in CartSmart (optional `category_mode`: `global`, `custom_blank`, `custom_copy`)
   - `cartsmart/add_list` — verknüpft eine bestehende HA-`todo.*`-Liste mit CartSmart
   - `cartsmart/update_list` — ändert Name (inkl. HA-Synchronisation) und Icon einer Liste
-  - `cartsmart/delete_list` — entfernt eine Liste aus CartSmart und löscht bei `delete_ha_list: true` optional die zugrunde liegende `local_todo`-Liste
+  - `cartsmart/delete_list` — entfernt eine Liste (samt eventueller eigener Kategorien) aus CartSmart und löscht bei `delete_ha_list: true` optional die zugrunde liegende `local_todo`-Liste
   - `cartsmart/checkout` & `cartsmart/undo_checkout` — serverseitiger Einkaufsabschluss und Rückgängig-Funktion
 
 ### Wörter ergänzen & Tests ausführen

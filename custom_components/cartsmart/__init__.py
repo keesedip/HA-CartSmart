@@ -210,7 +210,7 @@ async def _async_build_android_export(
     runtime = _get_runtime(hass)
     payload = build_android_backup(
         items=items,
-        meta=runtime.store.data,
+        meta=runtime.store.as_export_meta(entity_id),
         include_history=include_history,
         include_metadata=include_metadata,
     )
@@ -537,6 +537,13 @@ def ws_subscribe(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/update",
+        vol.Optional("entity_id"): cv.entity_id,
+        vol.Optional("list_categories_mode"): {
+            vol.Required("entity_id"): cv.entity_id,
+            vol.Required("mode"): vol.In(["global", "custom"]),
+            vol.Optional("use_builtins"): bool,
+            vol.Optional("copy_from_global", default=False): bool,
+        },
         vol.Optional("cart"): {str: bool},
         vol.Optional("clear_cart"): vol.Any(bool, [str]),
         vol.Optional("learned"): {str: vol.Any(str, None)},
@@ -568,6 +575,16 @@ def ws_update(
     """Apply metadata updates from the frontend card."""
     store = _get_runtime(hass).store
     changed = False
+    target_entity = msg.get("entity_id")
+
+    if "list_categories_mode" in msg:
+        cfg = msg["list_categories_mode"]
+        changed |= store.set_list_categories_mode(
+            cfg["entity_id"],
+            mode=cfg["mode"],
+            use_builtins=cfg.get("use_builtins"),
+            copy_from_global=bool(cfg.get("copy_from_global", False)),
+        )
 
     if "cart" in msg:
         changed |= store.update_cart(msg["cart"])
@@ -580,10 +597,10 @@ def ws_update(
             changed |= bool(store.clear_cart(target))
 
     if "learned" in msg:
-        changed |= store.update_learned(msg["learned"])
+        changed |= store.update_learned(msg["learned"], entity_id=target_entity)
 
     if "order" in msg:
-        changed |= store.set_order(msg["order"])
+        changed |= store.set_order(msg["order"], entity_id=target_entity)
 
     if "lists_order" in msg:
         changed |= store.set_lists_order(msg["lists_order"])
@@ -595,6 +612,7 @@ def ws_update(
             name=cat["name"],
             icon=cat["icon"],
             color=cat.get("color"),
+            entity_id=target_entity,
         )
 
     if "edit_category" in msg:
@@ -604,16 +622,23 @@ def ws_update(
             name=cat["name"],
             icon=cat["icon"],
             color=cat.get("color"),
+            entity_id=target_entity,
         )
 
     if "reset_category" in msg:
-        changed |= store.reset_category(msg["reset_category"])
+        changed |= store.reset_category(
+            msg["reset_category"], entity_id=target_entity
+        )
 
     if "remove_category" in msg:
-        changed |= store.remove_category(msg["remove_category"])
+        changed |= store.remove_category(
+            msg["remove_category"], entity_id=target_entity
+        )
 
     if "restore_category" in msg:
-        changed |= store.restore_category(msg["restore_category"])
+        changed |= store.restore_category(
+            msg["restore_category"], entity_id=target_entity
+        )
 
     if changed:
         store.schedule_save()
@@ -627,6 +652,9 @@ def ws_update(
         vol.Required("type"): f"{DOMAIN}/create_list",
         vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)),
         vol.Optional("icon", default=DEFAULT_LIST_ICON): vol.All(str, vol.Length(max=8)),
+        vol.Optional("category_mode", default="global"): vol.In(
+            ["global", "custom_blank", "custom_copy"]
+        ),
     }
 )
 @websocket_api.async_response
@@ -671,6 +699,22 @@ async def ws_create_list(
     if entry is None:
         connection.send_error(msg["id"], "create_failed", "Could not register list")
         return
+
+    category_mode = msg.get("category_mode", "global")
+    if category_mode == "custom_blank":
+        runtime.store.set_list_categories_mode(
+            entity_id,
+            mode="custom",
+            use_builtins=False,
+            copy_from_global=False,
+        )
+    elif category_mode == "custom_copy":
+        runtime.store.set_list_categories_mode(
+            entity_id,
+            mode="custom",
+            use_builtins=True,
+            copy_from_global=True,
+        )
 
     if not created_new:
         await async_rename_todo_list(hass, entity_id, entry["name"])
